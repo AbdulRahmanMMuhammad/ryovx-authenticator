@@ -79,6 +79,7 @@ fun Btn(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, prima
 fun Field(
     label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier,
     password: Boolean = false, mono: Boolean = false, keyboard: KeyboardType = KeyboardType.Text, singleLine: Boolean = true,
+    sensitive: Boolean = false,
 ) {
     val p = pal
     Column(modifier.fillMaxWidth()) {
@@ -87,7 +88,7 @@ fun Field(
             value = value, onValueChange = onChange, singleLine = singleLine,
             textStyle = TextStyle(color = p.text, fontSize = 17.sp, fontFamily = if (mono) FontFamily.Monospace else null),
             cursorBrush = SolidColor(p.accent),
-            keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboard, autoCorrect = false),
+            keyboardOptions = KeyboardOptions(keyboardType = if (password || sensitive) KeyboardType.Password else keyboard, autoCorrect = false),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).background(p.surface)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
