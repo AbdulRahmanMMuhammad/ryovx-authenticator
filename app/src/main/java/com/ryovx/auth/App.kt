@@ -4,6 +4,8 @@ import android.app.LocaleManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.LocaleList
 import android.os.PersistableBundle
 import androidx.activity.compose.BackHandler
@@ -53,7 +55,7 @@ fun RyovxApp(s: AppState, act: MainActivity) {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 20.dp)) {
         Box(Modifier.weight(1f)) {
-            if (s.locked) LockScreen(s) else when (val sc = s.screen) {
+            if (!s.secure) NoLockScreen(s) else if (s.locked) LockScreen(s) else when (val sc = s.screen) {
                 is Screen.List -> ListScreen(s)
                 is Screen.Add -> AddScreen(s)
                 is Screen.Detail -> DetailScreen(s, sc.id)
@@ -72,7 +74,7 @@ fun RyovxApp(s: AppState, act: MainActivity) {
 @Composable
 fun LockScreen(s: AppState) {
     val title = stringResource(R.string.unlock_prompt)
-    fun go() = s.gate.prompt(title, strong = false) { ok -> if (ok) { s.reload(); s.locked = false } }
+    fun go() = s.gate.prompt(title, strong = false) { ok -> if (ok && !s.openVault()) s.message = s.errSave }
     LaunchedEffect(s.locked) { if (s.locked) { delay(350); go() } }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         T(stringResource(R.string.app_name), size = 14.sp, color = pal.accent, weight = FontWeight.SemiBold)
@@ -82,6 +84,19 @@ fun LockScreen(s: AppState) {
         T(stringResource(R.string.lock_body), color = pal.muted, align = TextAlign.Center)
         Spacer(Modifier.height(28.dp))
         Btn(stringResource(R.string.unlock), { go() }, Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+fun NoLockScreen(s: AppState) {
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        T(stringResource(R.string.app_name), size = 14.sp, color = pal.accent, weight = FontWeight.SemiBold)
+        Spacer(Modifier.height(12.dp))
+        T(stringResource(R.string.lock_title), size = 30.sp, weight = FontWeight.Bold, heading = true)
+        Spacer(Modifier.height(8.dp))
+        T(stringResource(R.string.no_lock), color = pal.muted, align = TextAlign.Center)
+        Spacer(Modifier.height(28.dp))
+        Btn(stringResource(R.string.retry), { s.secure = s.gate.secure() }, Modifier.fillMaxWidth())
     }
 }
 
@@ -96,7 +111,17 @@ fun ListScreen(s: AppState) {
             IconBox("⚙", stringResource(R.string.settings)) { s.screen = Screen.Settings }
         }
         if (s.vaultError) T(stringResource(R.string.err_vault), color = pal.danger, modifier = Modifier.padding(vertical = 8.dp))
-        if (s.accounts.isEmpty()) {
+        if (s.vaultError) {
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Btn(stringResource(R.string.retry), { s.openVault() }, Modifier.fillMaxWidth(), primary = false)
+                if (!s.confirmReset) Btn(stringResource(R.string.reset_vault), { s.confirmReset = true }, Modifier.fillMaxWidth(), primary = false)
+                else {
+                    T(stringResource(R.string.reset_confirm_body), color = pal.danger)
+                    Btn(stringResource(R.string.reset_confirm), { s.resetVault() }, Modifier.fillMaxWidth())
+                    Btn(stringResource(R.string.cancel), { s.confirmReset = false }, Modifier.fillMaxWidth(), primary = false)
+                }
+            }
+        } else if (s.accounts.isEmpty()) {
             Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 T(stringResource(R.string.empty_title), size = 22.sp, weight = FontWeight.Bold, align = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
@@ -109,7 +134,7 @@ fun ListScreen(s: AppState) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        Btn(stringResource(R.string.add), { s.screen = Screen.Add }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
+        if (!s.vaultError) Btn(stringResource(R.string.add), { s.screen = Screen.Add }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
     }
 }
 
@@ -139,7 +164,16 @@ fun AccountCard(a: Account, now: Long, s: AppState, copiedMsg: String) {
                 val clip = ClipData.newPlainText("code", code)
                 clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
                 cm.setPrimaryClip(clip)
+                val ourTs = try { cm.primaryClipDescription?.timestamp ?: -1L } catch (e: Exception) { -1L }
                 s.message = copiedMsg
+                Handler(Looper.getMainLooper()).postDelayed({
+                    try {
+                        val d = cm.primaryClipDescription
+                        val cur = cm.primaryClip
+                        // clear only if the clipboard still holds this exact copy (same timestamp and same text)
+                        if (ourTs > 0 && d != null && d.timestamp == ourTs && cur != null && cur.itemCount > 0 && cur.getItemAt(0).text?.toString() == code) cm.clearPrimaryClip()
+                    } catch (e: Exception) {}
+                }, 30_000)
             }
             .semantics(mergeDescendants = true) { contentDescription = "${a.title}. ${a.subtitle}. $spoken"; stateDescription = leftText }
             .padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
@@ -183,7 +217,7 @@ fun AddScreen(s: AppState) {
     var err by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         TopBar(stringResource(R.string.add_title), stringResource(R.string.back)) { s.screen = Screen.List }
-        Field(stringResource(R.string.paste_uri), uri, { uri = it }, mono = true, singleLine = false)
+        Field(stringResource(R.string.paste_uri), uri, { uri = it }, mono = true, singleLine = false, sensitive = true)
         Btn(stringResource(R.string.fill_from_link), {
             val a = OtpUri.parse(uri)
             if (a == null) err = R.string.err_uri else {
@@ -193,7 +227,7 @@ fun AddScreen(s: AppState) {
         }, Modifier.fillMaxWidth(), primary = false, enabled = uri.isNotBlank())
         Field(stringResource(R.string.issuer), issuer, { issuer = it })
         Field(stringResource(R.string.account_name), name, { name = it }, keyboard = KeyboardType.Email)
-        Field(stringResource(R.string.secret_key), secret, { secret = it }, mono = true)
+        Field(stringResource(R.string.secret_key), secret, { secret = it }, mono = true, sensitive = true)
         Btn(stringResource(R.string.advanced), { adv = !adv }, Modifier.fillMaxWidth().semantics { stateDescription = if (adv) "▲" else "▼" }, primary = false)
         if (adv) {
             T(stringResource(R.string.digits), size = 13.sp, color = pal.muted)
@@ -216,7 +250,7 @@ fun AddScreen(s: AppState) {
                 per !in 10..120 -> err = R.string.err_period
                 else -> {
                     val acc = Account(issuer = issuer.trim(), name = name.trim(), secret = sec, algo = algo, digits = digits, period = per)
-                    s.save(s.accounts + acc); s.screen = Screen.List
+                    s.save(s.accounts + acc) { s.screen = Screen.List }
                 }
             }
         }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
@@ -258,7 +292,7 @@ fun DetailScreen(s: AppState, id: String) {
             T(stringResource(R.string.delete_confirm), color = pal.danger)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn(stringResource(R.string.cancel), { confirmDelete = false }, Modifier.weight(1f), primary = false)
-                Btn(stringResource(R.string.delete_yes), { s.save(s.accounts.filter { it.id != id }); s.revealedId = null; s.screen = Screen.List }, Modifier.weight(1f), danger = true)
+                Btn(stringResource(R.string.delete_yes), { s.save(s.accounts.filter { it.id != id }) { s.revealedId = null; s.screen = Screen.List } }, Modifier.weight(1f), danger = true)
             }
         }
     }
@@ -271,10 +305,15 @@ fun SettingsScreen(s: AppState) {
     val exportTitle = stringResource(R.string.export_prompt)
     val noLock = stringResource(R.string.no_lock)
     val tooBig = stringResource(R.string.import_fail)
+    val tooLarge = stringResource(R.string.import_too_big)
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            val bytes = try { ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(8_000_000) } } catch (e: Exception) { null }
-            if (bytes == null || bytes.isEmpty()) s.message = tooBig else { s.pendingImport = bytes; s.screen = Screen.ImportPw }
+        run {
+            if (uri == null) return@run
+            val max = 2_000_000
+            val bytes = try { ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(max + 1) } } catch (e: Exception) { null }
+            if (bytes == null || bytes.isEmpty()) s.message = tooBig
+            else if (bytes.size > max) s.message = tooLarge
+            else { s.pendingImport = bytes; s.screen = Screen.ImportPw }
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -292,11 +331,11 @@ fun SettingsScreen(s: AppState) {
             if (!s.gate.secure()) s.message = noLock
             else s.gate.prompt(exportTitle, strong = true) { ok -> if (ok) s.screen = Screen.Export }
         }, Modifier.fillMaxWidth(), enabled = s.accounts.isNotEmpty())
-        Btn(stringResource(R.string.import_backup), { pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), primary = false)
+        Btn(stringResource(R.string.import_backup), { pick.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), primary = false, enabled = !s.vaultError)
         Spacer(Modifier.height(6.dp))
         T(stringResource(R.string.about), weight = FontWeight.SemiBold, heading = true)
         T(stringResource(R.string.about_body), size = 14.sp, color = pal.muted)
-        T(stringResource(R.string.version, "0.1.0"), size = 13.sp, color = pal.muted)
+        T(stringResource(R.string.version, "0.1.1-test"), size = 13.sp, color = pal.muted)
         Spacer(Modifier.height(12.dp))
     }
 }
@@ -310,22 +349,18 @@ fun ExportScreen(s: AppState) {
     var pw2 by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf<Int?>(null) }
+    val snapshot = remember { s.accounts.map { Account(it.id, it.issuer, it.name, it.secret.copyOf(), it.algo, it.digits, it.period) } }
+    DisposableEffect(Unit) { onDispose { for (a in snapshot) a.secret.fill(0) } }
     val done = stringResource(R.string.export_done)
     val fail = stringResource(R.string.export_fail)
     val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) scope.launch {
-            busy = true
-            val pw = pw1.toCharArray()
-            val ok = withContext(Dispatchers.Default) {
-                try {
-                    val data = ExportCrypto.encrypt(Codec.toJson(s.accounts), pw)
-                    ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }
-                    true
-                } catch (e: Exception) { false }
+        val data = s.pendingExport
+        s.pendingExport = null
+        if (uri != null && data != null) scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try { ctx.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(data) }; true } catch (e: Exception) { false }
             }
-            pw.fill('0'); pw1 = ""; pw2 = ""; busy = false
             s.message = if (ok) done else fail
-            if (ok) s.screen = Screen.Settings
         }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -339,7 +374,17 @@ fun ExportScreen(s: AppState) {
             when {
                 pw1.length < ExportCrypto.MIN_PASSWORD -> err = R.string.err_pw_short
                 pw1 != pw2 -> err = R.string.err_pw_match
-                else -> { err = null; create.launch("ryovx-backup.ryovx") }
+                else -> {
+                    err = null; busy = true
+                    val pw = pw1.toCharArray()
+                    scope.launch {
+                        val data = withContext(Dispatchers.Default) {
+                            try { ExportCrypto.encrypt(Codec.toJson(snapshot), pw) } catch (e: Exception) { null }
+                        }
+                        pw.fill('0'); pw1 = ""; pw2 = ""; busy = false
+                        if (data == null) s.message = fail else { s.pendingExport = data; s.screen = Screen.Settings; create.launch("ryovx-backup.ryovx") }
+                    }
+                }
             }
         }, Modifier.fillMaxWidth().padding(bottom = 12.dp), enabled = !busy)
     }
@@ -369,9 +414,11 @@ fun ImportScreen(s: AppState) {
                 chars.fill('0'); busy = false
                 if (imported == null) s.message = fail else {
                     val fresh = imported.filter { n -> s.accounts.none { it.sameKeyAs(n) } }
-                    s.save(s.accounts + fresh)
-                    s.message = ctxRes.getString(R.string.import_done, fresh.size)
-                    pw = ""; s.pendingImport = null; s.screen = Screen.List
+                    val n = fresh.size
+                    s.save(s.accounts + fresh) {
+                        s.message = ctxRes.getString(R.string.import_done, n)
+                        pw = ""; s.pendingImport = null; s.screen = Screen.List
+                    }
                 }
             }
         }, Modifier.fillMaxWidth().padding(bottom = 12.dp), enabled = !busy && pw.isNotEmpty())
