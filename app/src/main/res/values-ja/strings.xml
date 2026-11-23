@@ -38,7 +38,7 @@
     <string name="cancel">キャンセル</string>
     <string name="back">戻る</string>
     <string name="settings">設定</string>
-    <string name="no_lock">キーの表示やエクスポートには、画面ロック（PIN、パターン、パスワード）の設定が必要です。</string>
+    <string name="no_lock">このアプリを使うには画面ロック（PIN、パターン、パスワード）の設定が必要です。キーは画面ロックで保護されます。</string>
     <string name="language">言語</string>
     <string name="lang_system">システムの設定に従う</string>
     <string name="lang_old">このAndroidのバージョンでは、言語はシステム設定に従います。</string>
@@ -58,7 +58,13 @@
     <string name="import_done">新しいアカウントを%1$d件インポートしました。</string>
     <string name="import_fail">パスワードが違うか、ファイルが壊れています。</string>
     <string name="about">セキュリティについて</string>
-    <string name="about_body">キーは、利用可能な場合は端末のセキュアハードウェア内に残る鍵で暗号化して保存されます。インターネット権限はなく、スクリーンショットや最近使ったアプリでは画面を隠し、クラウドバックアップの対象外です。キーの表示とエクスポートには毎回画面ロックが必要です。これは初版で、第三者による監査は受けていません。</string>
+    <string name="about_body">キーは、利用可能な場合は端末のセキュアハードウェア内に残る鍵で暗号化して保存され、画面ロックを解除した後にのみ使えます。アプリを離れるとすぐにロックし、メモリ上のキーを消去します。インターネット権限はなく、スクリーンショットや最近使ったアプリでは画面を隠し、クラウドバックアップの対象外です。キーの表示とエクスポートには毎回画面ロックが必要です。画面ロックを解除すると保存したキーは読み取れなくなるため、暗号化バックアップを保管してください。これは初版で、第三者による監査は受けていません。</string>
     <string name="err_vault">保存されたデータを読み込めませんでした。</string>
     <string name="version">バージョン %1$s</string>
+    <string name="retry">再試行</string>
+    <string name="err_save">保存できませんでした。データは変更されていません。</string>
+    <string name="import_too_big">このファイルはバックアップとしては大きすぎます。</string>
+    <string name="reset_vault">読めないデータを消去</string>
+    <string name="reset_confirm_body">読み込めない保存データとその鍵をこの端末から完全に消去します。その後、暗号化バックアップから復元できます。元に戻せません。</string>
+    <string name="reset_confirm">消去して新規に開始</string>
 </resources>
