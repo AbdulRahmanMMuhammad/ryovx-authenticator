@@ -17,6 +17,7 @@ class Account(
     val period: Int = 30,
     val type: String = "totp",
     var counter: Long = 0,
+    var tags: List<String> = emptyList(),
 ) {
     fun sameKeyAs(o: Account) = issuer == o.issuer && name == o.name && secret.contentEquals(o.secret)
 
@@ -49,8 +50,9 @@ object Codec {
             put("secret", Base32.encode(a.secret)); put("algo", a.algo.name)
             put("digits", a.digits); put("period", a.period)
             put("type", a.type); put("counter", a.counter)
+            put("tags", JSONArray(a.tags))
         })
-        return JSONObject().put("v", 2).put("accounts", arr).toString().toByteArray(Charsets.UTF_8)
+        return JSONObject().put("v", 3).put("accounts", arr).toString().toByteArray(Charsets.UTF_8)
     }
 
     fun fromJson(bytes: ByteArray): List<Account> {
@@ -69,6 +71,7 @@ object Codec {
                 issuer = o.optString("issuer"), name = o.optString("name"), secret = secret,
                 algo = runCatching { Algo.valueOf(o.optString("algo", "SHA1")) }.getOrDefault(Algo.SHA1),
                 digits = digits, period = period, type = type, counter = o.optLong("counter", 0),
+                tags = o.optJSONArray("tags")?.let { t -> (0 until t.length()).map { t.getString(it) }.filter { it.isNotBlank() }.distinct() } ?: emptyList(),
             ))
         }
         return out
@@ -117,6 +120,45 @@ object OtpUri {
 }
 
 object Migration {
+    class Encoded(val links: List<String>, val skipped: Int)
+
+    private fun varint(o: java.io.ByteArrayOutputStream, v0: Long) {
+        var v = v0
+        while (v and 0x7FL.inv() != 0L) { o.write(((v and 0x7F) or 0x80).toInt()); v = v ushr 7 }
+        o.write(v.toInt())
+    }
+
+    private fun field(o: java.io.ByteArrayOutputStream, n: Int, b: ByteArray) {
+        varint(o, ((n shl 3) or 2).toLong()); varint(o, b.size.toLong()); o.write(b)
+    }
+
+    private fun num(o: java.io.ByteArrayOutputStream, n: Int, v: Long) {
+        varint(o, (n shl 3).toLong()); varint(o, v)
+    }
+
+    fun encode(list: List<Account>, perCode: Int = 6): Encoded {
+        val ok = list.filter { it.type != "steam" && it.digits in setOf(6, 8) && (it.type == "hotp" || it.period == 30) }
+        val chunks = ok.chunked(perCode)
+        val batch = (System.nanoTime() and 0x7FFFFFFF).toInt()
+        val links = chunks.mapIndexed { i, part ->
+            val p = java.io.ByteArrayOutputStream()
+            for (a in part) {
+                val e = java.io.ByteArrayOutputStream()
+                field(e, 1, a.secret)
+                field(e, 2, a.name.toByteArray(Charsets.UTF_8))
+                field(e, 3, a.issuer.toByteArray(Charsets.UTF_8))
+                num(e, 4, when (a.algo) { Algo.SHA1 -> 1L; Algo.SHA256 -> 2L; Algo.SHA512 -> 3L })
+                num(e, 5, if (a.digits == 8) 2L else 1L)
+                num(e, 6, if (a.type == "hotp") 1L else 2L)
+                if (a.type == "hotp") num(e, 7, a.counter)
+                field(p, 1, e.toByteArray())
+            }
+            num(p, 2, 1); num(p, 3, chunks.size.toLong()); num(p, 4, i.toLong()); num(p, 5, batch.toLong())
+            "otpauth-migration://offline?data=" + URLEncoder.encode(Base64.getEncoder().encodeToString(p.toByteArray()), "UTF-8")
+        }
+        return Encoded(links, list.size - ok.size)
+    }
+
     class Result(val accounts: List<Account>, val skipped: Int)
 
     private class Reader(val b: ByteArray) {
