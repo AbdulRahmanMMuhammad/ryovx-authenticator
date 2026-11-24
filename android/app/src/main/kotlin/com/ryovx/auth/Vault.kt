@@ -14,7 +14,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-class Vault(context: Context) {
+class Vault(context: Context, var auth: Boolean = true) {
     private val file = File(context.filesDir, "vault.bin")
     private val tmp = File(context.filesDir, "vault.tmp")
     private val aad = "ryovx-vault-v2".toByteArray()
@@ -23,22 +23,32 @@ class Vault(context: Context) {
         file.delete(); tmp.delete()
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         if (ks.containsAlias(ALIAS)) ks.deleteEntry(ALIAS)
+        if (ks.containsAlias(ALIAS_OPEN)) ks.deleteEntry(ALIAS_OPEN)
+    }
+
+    fun dropKey(authKey: Boolean) {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val a = if (authKey) ALIAS else ALIAS_OPEN
+        if (ks.containsAlias(a)) ks.deleteEntry(a)
     }
 
     fun exists(): Boolean = file.exists()
 
     private fun key(create: Boolean): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        val alias = if (auth) ALIAS else ALIAS_OPEN
+        (ks.getKey(alias, null) as? SecretKey)?.let { return it }
         check(create) { "vault key missing" }
         fun gen(strongBox: Boolean): SecretKey {
-            val b = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            val b = KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
-                .setUserAuthenticationRequired(true)
-                .setUserAuthenticationParameters(AUTH_WINDOW_SECONDS, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
-                .setInvalidatedByBiometricEnrollment(false)
+            if (auth) {
+                b.setUserAuthenticationRequired(true)
+                    .setUserAuthenticationParameters(AUTH_WINDOW_SECONDS, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
+                    .setInvalidatedByBiometricEnrollment(false)
+            }
             if (strongBox) b.setIsStrongBoxBacked(true)
             val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
             g.init(b.build())
@@ -47,10 +57,26 @@ class Vault(context: Context) {
         return try { gen(true) } catch (e: StrongBoxUnavailableException) { gen(false) }
     }
 
-        fun load(): List<Account> {
+    fun load(): List<Account> {
         if (!file.exists()) return emptyList()
         val raw = file.readBytes()
         require(raw.size > 12 + 16) { "vault too short" }
+        val first = auth
+        try {
+            return decrypt(raw)
+        } catch (e: Exception) {
+            auth = !first
+            try {
+                val out = decrypt(raw)
+                return out
+            } catch (e2: Exception) {
+                auth = first
+                throw e
+            }
+        }
+    }
+
+    private fun decrypt(raw: ByteArray): List<Account> {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, raw, 0, 12))
         c.updateAAD(aad)
@@ -68,6 +94,7 @@ class Vault(context: Context) {
 
     companion object {
         private const val ALIAS = "ryovx_vault_v2"
+        private const val ALIAS_OPEN = "ryovx_vault_open_v1"
         const val AUTH_WINDOW_SECONDS = 30
     }
 }
