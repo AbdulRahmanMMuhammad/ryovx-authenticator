@@ -19,12 +19,17 @@ Offline authenticator app for Android, built with Flutter (Dart UI) over a small
 - Removing the screen lock makes the Keystore key unusable, so keep an encrypted backup.
 
 ## Build
-Requires Flutter and JDK 17. Release signing reads `android/keystore.properties` (storeFile, storePassword, keyAlias, keyPassword), which is git-ignored. Do not commit keys.
+Requires Flutter (3.50.1 was used) and JDK 17. The Gradle wrapper script and jar are not in the repo. On a fresh clone, generate them first, then build:
 
+    flutter create --platforms android --project-name ryovx_auth .
+    rm test/widget_test.dart
+    flutter pub get
     flutter build apk --release --target-platform android-arm64 --split-per-abi
 
+`flutter create .` only adds missing files and keeps the existing ones, but it also adds a sample `test/widget_test.dart` that does not match this app, so delete it. Without `android/keystore.properties`, the release build is signed with the debug key and is only for testing. For your own key, create that git-ignored file with storeFile, storePassword, keyAlias and keyPassword. Do not commit keys.
+
 ## Tests
-- `cd android && ./gradlew :app:testDebugUnitTest` runs the Kotlin tests: RFC 6238 and RFC 4226 vectors, Steam format, URI parsing, Google migration parsing with generated fake payloads, JSON and encrypted-export round trips.
+- After the wrapper is generated: `cd android && ./gradlew :app:testDebugUnitTest` runs the Kotlin tests: RFC 6238 and RFC 4226 vectors, Steam format, URI parsing, Google migration parsing with generated fake payloads, JSON and encrypted-export round trips.
 - `flutter test` runs the Dart flow tests against a fake native layer (portable). `RYOVX_SHOTS=1 flutter test --update-goldens` also renders fake-data screenshots into `shots/` and needs local Noto and Roboto fonts. This does not replace a test on a real device.
 
 ## Limits
