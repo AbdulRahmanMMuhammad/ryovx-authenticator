@@ -24,10 +24,11 @@ Offline authenticator app for Android, built with Flutter (Dart UI) over a small
 - Sensitive actions (reveal, export, delete) ask again for the device lock or app password when that setting is on.
 
 ## Build
-Requires Flutter (3.50.1 was used) and JDK 17. The Gradle wrapper is not in the repo. On a fresh clone:
+Requires Flutter (3.50.1 was used), JDK 17, Python 3 with Pillow (`pip install pillow`). The Gradle wrapper and the binary brand assets are not in the repo. On a fresh clone, run these in order (the asset step must come after `flutter create` and before the build):
 
     flutter create --platforms android --project-name ryovx_auth .
     rm test/widget_test.dart
+    python3 tools/gen_assets.py
     flutter pub get
     flutter build apk --release --target-platform android-arm64 --split-per-abi
 
