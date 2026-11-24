@@ -1,12 +1,21 @@
 import 'dart:async';
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'l10n.dart';
 
 class Item {
   final String id, issuer, name, type;
-  const Item(this.id, this.issuer, this.name, this.type);
+  final List<String> tags;
+  const Item(
+    this.id,
+    this.issuer,
+    this.name,
+    this.type, [
+    this.tags = const [],
+  ]);
   String get title => issuer.isEmpty ? name : issuer;
   String get subtitle => issuer.isEmpty ? '' : name;
 }
@@ -20,8 +29,24 @@ class CodeInfo {
 class Vm extends ChangeNotifier {
   static const _c = MethodChannel('ryovx/core');
   final navKey = GlobalKey<NavigatorState>();
-  bool locked = true, secure = true, vaultError = false, prompting = false, confirmReset = false, importReady = false;
-  String theme = 'system', lang = 'system';
+  bool locked = true,
+      secure = true,
+      vaultError = false,
+      prompting = false,
+      confirmReset = false,
+      importReady = false;
+  String theme = 'system',
+      lang = 'system',
+      lockMode = 'device',
+      reauth = 'on',
+      onboarded = 'no',
+      consent = 'no';
+  List<String> customTags = [];
+  String query = '', filter = '';
+  String view = 'list', scope = 'both', openSvc = '';
+  final Set<String> selected = {};
+  int waitSeconds = 0;
+  bool ready = false, openTransfer = false;
   List<Item> items = [];
   Map<String, CodeInfo> codes = {};
   String? message;
@@ -31,9 +56,125 @@ class Vm extends ChangeNotifier {
     _c.setMethodCallHandler(_onCall);
   }
 
-  String get code => L.resolve(lang, PlatformDispatcher.instance.locale.languageCode);
+  String get code =>
+      L.resolve(lang, PlatformDispatcher.instance.locale.languageCode);
   L get l => L(code);
-  ThemeMode get themeMode => theme == 'light' ? ThemeMode.light : theme == 'dark' ? ThemeMode.dark : ThemeMode.system;
+  ThemeMode get themeMode => theme == 'light'
+      ? ThemeMode.light
+      : theme == 'dark'
+      ? ThemeMode.dark
+      : ThemeMode.system;
+  bool get pwMode => lockMode == 'password';
+  bool get noLock => lockMode == 'none';
+
+  Future<void> chooseNone() async {
+    if (await _c.invokeMethod('chooseNone') == true) {
+      lockMode = 'none';
+      secure = true;
+      await unlock();
+    } else {
+      say(l.t('nolock_stuck'));
+    }
+  }
+
+  Future<void> retryVault() async {
+    vaultError = false;
+    locked = true;
+    notifyListeners();
+    await unlock();
+  }
+
+  bool get selecting => selected.isNotEmpty;
+  static const defaultTags = ['work', 'personal', 'finance', 'social', 'games'];
+  String tagLabel(String t) => defaultTags.contains(t) ? l.t('tag_$t') : t;
+  List<String> get allTags => [
+    ...defaultTags,
+    ...customTags.where((t) => !defaultTags.contains(t)),
+    ...{for (final i in items) ...i.tags}
+        .where((t) => !defaultTags.contains(t) && !customTags.contains(t)),
+  ];
+
+  bool _matches(Item i) {
+    final q = query.trim().toLowerCase();
+    final svc = i.title.toLowerCase().contains(q);
+    final acc =
+        i.name.toLowerCase().contains(q) || i.issuer.toLowerCase().contains(q);
+    final okQ =
+        q.isEmpty ||
+        (scope == 'service'
+            ? svc
+            : scope == 'account'
+            ? i.name.toLowerCase().contains(q)
+            : (svc || acc));
+    final okT = filter.isEmpty || i.tags.contains(filter.substring(2));
+    return okQ && okT;
+  }
+
+  List<Item> get visible => [
+    for (final i in items)
+      if (_matches(i) && (openSvc.isEmpty || i.title == openSvc)) i,
+  ];
+
+  Map<String, List<Item>> get serviceGroups {
+    final m = <String, List<Item>>{};
+    for (final i in items) {
+      if (_matches(i)) m.putIfAbsent(i.title, () => []).add(i);
+    }
+    final keys = m.keys.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return {for (final k in keys) k: m[k]!};
+  }
+
+  void setView(String m) {
+    view = m;
+    openSvc = '';
+    setPref('view', m);
+  }
+
+  void setScope(String s) {
+    scope = s;
+    notifyListeners();
+  }
+
+  void openService(String s) {
+    openSvc = s;
+    notifyListeners();
+  }
+
+  Future<void> deleteTag(String t) async {
+    for (final i in items.where((e) => e.tags.contains(t))) {
+      await setTags([i.id], i.tags.where((x) => x != t).toList(), 'set');
+    }
+    await saveCustomTags(customTags.where((x) => x != t).toList());
+    if (filter == 't:$t') filter = '';
+    notifyListeners();
+  }
+
+  void setQuery(String q) {
+    query = q;
+    notifyListeners();
+  }
+
+  void setFilter(String f) {
+    filter = filter == f ? '' : f;
+    notifyListeners();
+  }
+
+  void toggle(String id) {
+    selected.contains(id) ? selected.remove(id) : selected.add(id);
+    notifyListeners();
+  }
+
+  void selectAll() {
+    selected.addAll(visible.map((e) => e.id));
+    notifyListeners();
+  }
+
+  void clearSel() {
+    selected.clear();
+    notifyListeners();
+  }
+
   Locale? get locale => L.supported.contains(lang) ? Locale(lang) : null;
 
   Future<dynamic> _onCall(MethodCall m) async {
@@ -41,7 +182,15 @@ class Vm extends ChangeNotifier {
       case 'locked':
         _lockLocal();
       case 'exported':
-        say(l.t(m.arguments == true ? 'export_done' : 'export_fail'));
+        say(
+          l.t(
+            m.arguments == true
+                ? 'export_done'
+                : m.arguments == 'cancel'
+                ? 'export_cancel'
+                : 'export_fail',
+          ),
+        );
       case 'picked':
         if (m.arguments == 'ok') {
           importReady = true;
@@ -56,6 +205,9 @@ class Vm extends ChangeNotifier {
     locked = true;
     items = [];
     codes = {};
+    selected.clear();
+    query = '';
+    filter = '';
     confirmReset = false;
     _timer?.cancel();
     navKey.currentState?.popUntil((r) => r.isFirst);
@@ -73,28 +225,76 @@ class Vm extends ChangeNotifier {
     final p = Map<String, dynamic>.from(await _c.invokeMethod('getPrefs'));
     theme = p['theme'] as String;
     lang = p['lang'] as String;
+    lockMode = (p['lock'] as String?) ?? 'device';
+    reauth = (p['reauth'] as String?) ?? 'on';
+    onboarded = (p['onboarded'] as String?) ?? 'no';
+    consent = (p['consent'] as String?) ?? 'no';
+    view = (p['view'] as String?) ?? 'list';
+    customTags = ((p['tags'] as String?) ?? '')
+        .split('\n')
+        .where((e) => e.isNotEmpty)
+        .toList();
     importReady = await _c.invokeMethod('hasImport') == true;
-    await unlock();
+    ready = true;
+    notifyListeners();
+    if (onboarded == 'yes') await unlock();
   }
 
   Future<void> setPref(String key, String value) async {
     if (key == 'theme') theme = value;
     if (key == 'lang') lang = value;
+    if (key == 'reauth') reauth = value;
+    if (key == 'onboarded') onboarded = value;
+    if (key == 'consent') consent = value;
+    if (key == 'tags')
+      customTags = value.split('\n').where((e) => e.isNotEmpty).toList();
     await _c.invokeMethod('setPref', {'key': key, 'value': value});
     notifyListeners();
+  }
+
+  Future<String?> unlockPw(String pw) async {
+    if (prompting) return null;
+    prompting = true;
+    final r = Map<String, dynamic>.from(
+      await _c.invokeMethod('unlock', {'pw': pw}),
+    );
+    prompting = false;
+    waitSeconds = (r['wait'] as num?)?.toInt() ?? 0;
+    if (r['ok'] == true) {
+      vaultError = r['vaultError'] == true;
+      locked = false;
+      await refresh();
+      _timer?.cancel();
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+      notifyListeners();
+      return null;
+    }
+    notifyListeners();
+    return r['err'] == 'wait'
+        ? '${l.t('pw_wait')} $waitSeconds ${l.t('seconds')}'
+        : l.t('pw_bad');
   }
 
   Future<void> unlock() async {
     if (prompting) return;
     final st = Map<String, dynamic>.from(await _c.invokeMethod('status'));
     secure = st['secure'] == true;
+    lockMode = (st['mode'] as String?) ?? lockMode;
+    waitSeconds = (st['wait'] as num?)?.toInt() ?? 0;
+    if (pwMode) {
+      locked = true;
+      notifyListeners();
+      return;
+    }
     if (!secure) {
       locked = true;
       notifyListeners();
       return;
     }
     prompting = true;
-    final r = Map<String, dynamic>.from(await _c.invokeMethod('unlock', {'title': l.t('unlock_prompt')}));
+    final r = Map<String, dynamic>.from(
+      await _c.invokeMethod('unlock', {'title': l.t('unlock_prompt')}),
+    );
     prompting = false;
     if (r['ok'] == true) {
       vaultError = r['vaultError'] == true;
@@ -110,19 +310,43 @@ class Vm extends ChangeNotifier {
 
   Future<void> refresh() async {
     final l1 = await _c.invokeMethod('list') as List;
-    items = [for (final e in l1) Item(e['id'], e['issuer'], e['name'], e['type'])];
+    items = [
+      for (final e in l1)
+        Item(
+          e['id'],
+          e['issuer'],
+          e['name'],
+          e['type'],
+          List<String>.from((e['tags'] as List?) ?? const []),
+        ),
+    ];
+    selected.removeWhere((id) => !items.any((i) => i.id == id));
+    if (filter.startsWith('t:') &&
+        !items.any((i) => i.tags.contains(filter.substring(2))))
+      filter = '';
+    if (openSvc.isNotEmpty && !items.any((i) => i.title == openSvc))
+      openSvc = '';
+    if (filter.startsWith('s:')) filter = '';
     await tick();
   }
 
   Future<void> tick() async {
     if (locked) return;
     final c = await _c.invokeMethod('codes') as List;
-    codes = {for (final e in c) e['id'] as String: CodeInfo(e['code'], e['left'], e['period'])};
+    codes = {
+      for (final e in c)
+        e['id'] as String: CodeInfo(e['code'], e['left'], e['period']),
+    };
     notifyListeners();
   }
 
-  Future<Map<String, dynamic>> _call(String m, [Map<String, dynamic>? a]) async {
-    final r = Map<String, dynamic>.from(await _c.invokeMethod(m, {'title': l.t('unlock_prompt'), ...?a}));
+  Future<Map<String, dynamic>> _call(
+    String m, [
+    Map<String, dynamic>? a,
+  ]) async {
+    final r = Map<String, dynamic>.from(
+      await _c.invokeMethod(m, {'title': l.t('unlock_prompt'), ...?a}),
+    );
     if (r['ok'] == true) await refresh();
     return r;
   }
@@ -150,17 +374,109 @@ class Vm extends ChangeNotifier {
     return r['ok'] == true ? null : errText(r['err']);
   }
 
-  Future<void> delete(String id) async => _call('delete', {'id': id});
+  Future<String?> deleteMany(List<String> ids, {String? appPw}) async {
+    final r = await _call('delete', {'ids': ids, 'appPw': appPw});
+    if (r['ok'] == true) {
+      selected.removeAll(ids);
+      notifyListeners();
+      return null;
+    }
+    return reauthErr(r['err']);
+  }
+
+  String reauthErr(Object? e) => e == 'badpw' ? l.t('pw_bad') : errText(e);
+
+  Future<String?> setTags(
+    List<String> ids,
+    List<String> tags,
+    String mode,
+  ) async {
+    final r = await _call('setTags', {'ids': ids, 'tags': tags, 'mode': mode});
+    return r['ok'] == true ? null : errText(r['err']);
+  }
+
+  Future<void> saveCustomTags(List<String> t) => setPref('tags', t.join('\n'));
+
+  Future<Map<String, dynamic>> scan() async =>
+      Map<String, dynamic>.from(await _c.invokeMethod('scan'));
+
+  Future<Map<String, dynamic>> interopExport(
+    List<String> ids, {
+    String? appPw,
+  }) async => Map<String, dynamic>.from(
+    await _c.invokeMethod('interopExport', {
+      'ids': ids,
+      'appPw': appPw,
+      'title': l.t('export_prompt'),
+    }),
+  );
+
+  Future<String?> setLock(String mode, {String? newPw, String? appPw}) async {
+    final r = Map<String, dynamic>.from(
+      await _c.invokeMethod('setLock', {
+        'mode': mode,
+        'newPw': newPw,
+        'appPw': appPw,
+        'title': l.t('export_prompt'),
+      }),
+    );
+    if (r['ok'] == true) {
+      lockMode = mode;
+      notifyListeners();
+      return null;
+    }
+    return r['err'] == 'pw_short'
+        ? l.t('pw_len')
+        : r['err'] == 'badpw'
+        ? l.t('pw_bad')
+        : r['err'] == 'nolock'
+        ? l.t('nolock_body')
+        : errText(r['err']);
+  }
+
+  Future<String?> changePw(String old, String next) async {
+    final r = Map<String, dynamic>.from(
+      await _c.invokeMethod('changePw', {
+        'newPw': next,
+        'appPw': old,
+        'title': l.t('export_prompt'),
+      }),
+    );
+    return r['ok'] == true
+        ? null
+        : r['err'] == 'pw_short'
+        ? l.t('pw_len')
+        : r['err'] == 'badpw'
+        ? l.t('pw_bad')
+        : errText(r['err']);
+  }
 
   Future<void> hotpNext(String id) async => _call('hotpNext', {'id': id});
 
-  Future<Map<String, dynamic>> reveal(String id) async {
-    return Map<String, dynamic>.from(await _c.invokeMethod('reveal', {'id': id, 'title': l.t('reveal_prompt')}));
+  Future<Map<String, dynamic>> reveal(String id, {String? appPw}) async {
+    return Map<String, dynamic>.from(
+      await _c.invokeMethod('reveal', {
+        'id': id,
+        'appPw': appPw,
+        'title': l.t('reveal_prompt'),
+      }),
+    );
   }
 
-  Future<String?> export(String pw) async {
-    final r = Map<String, dynamic>.from(await _c.invokeMethod('export', {'pw': pw, 'title': l.t('export_prompt')}));
-    return r['ok'] == true ? null : errText(r['err']);
+  Future<String?> export(
+    String pw, {
+    List<String> ids = const [],
+    String? appPw,
+  }) async {
+    final r = Map<String, dynamic>.from(
+      await _c.invokeMethod('export', {
+        'pw': pw,
+        'ids': ids,
+        'appPw': appPw,
+        'title': l.t('export_prompt'),
+      }),
+    );
+    return r['ok'] == true ? null : reauthErr(r['err']);
   }
 
   Future<void> pickImport() => _c.invokeMethod('pickImport');
@@ -185,7 +501,9 @@ class Vm extends ChangeNotifier {
     final r = await _call('migrate', {'link': link});
     if (r['ok'] == true) {
       final s = (r['skipped'] as int?) ?? 0;
-      say('${l.t('import_done')}: ${r['added']}${s > 0 ? '  ·  ${l.t('migrate_skipped')}: $s' : ''}');
+      say(
+        '${l.t('import_done')}: ${r['added']}${s > 0 ? '  ·  ${l.t('migrate_skipped')}: $s' : ''}',
+      );
       return null;
     }
     return errText(r['err']);
