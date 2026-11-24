@@ -1,0 +1,195 @@
+package com.ryovx.auth
+
+import java.util.Base64
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.util.UUID
+
+class Account(
+    val id: String = UUID.randomUUID().toString(),
+    val issuer: String,
+    val name: String,
+    val secret: ByteArray,
+    val algo: Algo = Algo.SHA1,
+    val digits: Int = 6,
+    val period: Int = 30,
+    val type: String = "totp",
+    var counter: Long = 0,
+) {
+    fun sameKeyAs(o: Account) = issuer == o.issuer && name == o.name && secret.contentEquals(o.secret)
+
+    fun code(now: Long): String = when (type) {
+        "hotp" -> Totp.hotp(secret, algo, digits, counter)
+        "steam" -> Totp.steam(secret, now)
+        else -> Totp.code(secret, algo, digits, period, now)
+    }
+
+    fun left(now: Long): Int = if (type == "hotp") 0 else Totp.secondsLeft(if (type == "steam") 30 else period, now)
+
+    fun toUri(): String {
+        fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+        val label = if (issuer.isBlank()) enc(name) else enc(issuer) + ":" + enc(name)
+        val kind = if (type == "hotp") "hotp" else "totp"
+        val sb = StringBuilder("otpauth://").append(kind).append("/").append(label)
+            .append("?secret=").append(Base32.encode(secret))
+        if (issuer.isNotBlank()) sb.append("&issuer=").append(enc(issuer))
+        sb.append("&algorithm=").append(algo.name).append("&digits=").append(digits)
+        if (type == "hotp") sb.append("&counter=").append(counter) else sb.append("&period=").append(period)
+        return sb.toString()
+    }
+}
+
+object Codec {
+    fun toJson(list: List<Account>): ByteArray {
+        val arr = JSONArray()
+        for (a in list) arr.put(JSONObject().apply {
+            put("id", a.id); put("issuer", a.issuer); put("name", a.name)
+            put("secret", Base32.encode(a.secret)); put("algo", a.algo.name)
+            put("digits", a.digits); put("period", a.period)
+            put("type", a.type); put("counter", a.counter)
+        })
+        return JSONObject().put("v", 2).put("accounts", arr).toString().toByteArray(Charsets.UTF_8)
+    }
+
+    fun fromJson(bytes: ByteArray): List<Account> {
+        val root = JSONObject(String(bytes, Charsets.UTF_8))
+        val arr = root.getJSONArray("accounts")
+        val out = ArrayList<Account>(arr.length())
+        for (i in 0 until arr.length()) {
+            val o = arr.getJSONObject(i)
+            val secret = Base32.decode(o.getString("secret")) ?: throw IllegalArgumentException("secret")
+            val digits = o.optInt("digits", 6)
+            val period = o.optInt("period", 30)
+            val type = o.optString("type", "totp")
+            require(digits in 5..10 && period in 5..300 && type in setOf("totp", "hotp", "steam"))
+            out.add(Account(
+                id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
+                issuer = o.optString("issuer"), name = o.optString("name"), secret = secret,
+                algo = runCatching { Algo.valueOf(o.optString("algo", "SHA1")) }.getOrDefault(Algo.SHA1),
+                digits = digits, period = period, type = type, counter = o.optLong("counter", 0),
+            ))
+        }
+        return out
+    }
+}
+
+object OtpUri {
+    fun parse(raw: String): Account? {
+        val s = raw.trim()
+        val kind = when {
+            s.startsWith("otpauth://totp/", ignoreCase = true) -> "totp"
+            s.startsWith("otpauth://hotp/", ignoreCase = true) -> "hotp"
+            else -> return null
+        }
+        val rest = s.substring("otpauth://totp/".length)
+        val q = rest.indexOf('?')
+        val labelRaw = if (q >= 0) rest.substring(0, q) else rest
+        val query = if (q >= 0) rest.substring(q + 1) else ""
+        fun dec(x: String) = try { URLDecoder.decode(x.replace("+", "%2B"), "UTF-8") } catch (e: Exception) { x }
+        val params = HashMap<String, String>()
+        for (kv in query.split('&')) {
+            if (kv.isEmpty()) continue
+            val i = kv.indexOf('=')
+            if (i > 0) params[kv.substring(0, i).lowercase()] = dec(kv.substring(i + 1))
+        }
+        val secret = Base32.decode(params["secret"] ?: return null) ?: return null
+        val label = dec(labelRaw)
+        var issuer = params["issuer"] ?: ""
+        var name = label
+        val c = label.indexOf(':')
+        if (c >= 0) {
+            if (issuer.isBlank()) issuer = label.substring(0, c).trim()
+            name = label.substring(c + 1).trim()
+        }
+        val digits = params["digits"]?.toIntOrNull() ?: 6
+        val period = params["period"]?.toIntOrNull() ?: 30
+        if (digits !in 5..10 || period !in 5..300) return null
+        val algo = when ((params["algorithm"] ?: "SHA1").uppercase()) {
+            "SHA1" -> Algo.SHA1; "SHA256" -> Algo.SHA256; "SHA512" -> Algo.SHA512; else -> return null
+        }
+        if (issuer.isBlank() && name.isBlank()) return null
+        val type = if (kind == "totp" && issuer.equals("Steam", true) && digits == 5) "steam" else kind
+        return Account(issuer = issuer, name = name, secret = secret, algo = algo, digits = digits, period = period,
+            type = type, counter = params["counter"]?.toLongOrNull() ?: 0)
+    }
+}
+
+object Migration {
+    class Result(val accounts: List<Account>, val skipped: Int)
+
+    private class Reader(val b: ByteArray) {
+        var p = 0
+        fun more() = p < b.size
+        fun varint(): Long {
+            var r = 0L; var s = 0
+            while (true) {
+                if (p >= b.size || s > 63) throw IllegalArgumentException("varint")
+                val x = b[p++].toInt()
+                r = r or ((x and 0x7F).toLong() shl s)
+                if (x and 0x80 == 0) return r
+                s += 7
+            }
+        }
+        fun bytes(): ByteArray {
+            val n = varint().toInt()
+            if (n < 0 || p + n > b.size) throw IllegalArgumentException("len")
+            val r = b.copyOfRange(p, p + n); p += n; return r
+        }
+        fun skip(wire: Int) {
+            when (wire) { 0 -> varint(); 1 -> p += 8; 2 -> bytes(); 5 -> p += 4; else -> throw IllegalArgumentException("wire") }
+        }
+    }
+
+    fun parse(link: String): Result? {
+        val s = link.trim()
+        if (!s.startsWith("otpauth-migration://", ignoreCase = true)) return null
+        val q = s.indexOf("data=")
+        if (q < 0) return null
+        val raw = try {
+            val data = URLDecoder.decode(s.substring(q + 5).substringBefore('&').replace("+", "%2B"), "UTF-8")
+            Base64.getMimeDecoder().decode(data)
+        } catch (e: Exception) { return null }
+        val ok = ArrayList<Account>()
+        var skipped = 0
+        try {
+            val r = Reader(raw)
+            while (r.more()) {
+                val tag = r.varint().toInt()
+                if (tag shr 3 == 1 && tag and 7 == 2) {
+                    val a = one(r.bytes())
+                    if (a == null) skipped++ else ok.add(a)
+                } else r.skip(tag and 7)
+            }
+        } catch (e: Exception) { return null }
+        return Result(ok, skipped)
+    }
+
+    private fun one(b: ByteArray): Account? {
+        val r = Reader(b)
+        var secret = ByteArray(0); var name = ""; var issuer = ""
+        var alg = 1; var dig = 1; var typ = 2; var ctr = 0L
+        while (r.more()) {
+            val tag = r.varint().toInt()
+            when (tag) {
+                10 -> secret = r.bytes()
+                18 -> name = String(r.bytes(), Charsets.UTF_8)
+                26 -> issuer = String(r.bytes(), Charsets.UTF_8)
+                32 -> alg = r.varint().toInt()
+                40 -> dig = r.varint().toInt()
+                48 -> typ = r.varint().toInt()
+                56 -> ctr = r.varint()
+                else -> r.skip(tag and 7)
+            }
+        }
+        if (secret.isEmpty()) return null
+        val algo = when (alg) { 0, 1 -> Algo.SHA1; 2 -> Algo.SHA256; 3 -> Algo.SHA512; else -> return null }
+        val digits = when (dig) { 0, 1 -> 6; 2 -> 8; else -> return null }
+        val type = when (typ) { 1 -> "hotp"; 2, 0 -> "totp"; else -> return null }
+        var iss = issuer; var nm = name
+        val c = nm.indexOf(':')
+        if (c >= 0) { if (iss.isBlank()) iss = nm.substring(0, c).trim(); nm = nm.substring(c + 1).trim() }
+        return Account(issuer = iss, name = nm, secret = secret, algo = algo, digits = digits, type = type, counter = ctr)
+    }
+}
