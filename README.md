@@ -1,43 +1,31 @@
 # Ryovx Authenticator
 
-A small TOTP (RFC 6238) authenticator for Android, written in Kotlin with Jetpack Compose.
-Languages: English, Arabic (RTL), Japanese. Status: **prototype, version 0.1.1-test (versionCode 2)**.
+Offline authenticator app for Android, built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese. Status: test build 0.2.0-test (versionCode 3), not independently audited, not for real accounts yet.
 
-## What it does
-- Shows 6/7/8-digit TOTP codes (SHA-1, SHA-256, SHA-512, 10-120 s) with a countdown ring.
-- Add an account from a setup key or an `otpauth://totp/...` link (QR scanning is not included yet).
-- **Show setup key**: needs your screen lock / fingerprint every time, hides after 30 s.
-- **Export**: encrypted backup file (`.ryovx`), PBKDF2-HMAC-SHA256 (600k) + AES-256-GCM, password of 10+ characters. Import reads the same file.
-- Per-app language picker on Android 13+; follows the system language on Android 11-12.
+## Features
+- TOTP (SHA-1, SHA-256, SHA-512, 5 to 10 digits, custom period), HOTP with a next-code button, Steam Guard codes.
+- Add from an otpauth:// link or by typing the setup key. Migration from Google Authenticator by pasting an otpauth-migration:// link (QR scanning is not built in).
+- Light, dark or system theme. Language: system, English, Arabic or Japanese.
+- Show an account's setup key and export an encrypted backup (PBKDF2-HMAC-SHA256 600k + AES-256-GCM, password of 10+ characters), both behind the screen lock. Import reads the same file.
+- Glass-style interface with blur, translucency and spring motion, inspired by the Liquid Glass design that Apple continued in iOS 27. It is an imitation built with Flutter, not Apple's components.
 
-## Security design (and limits)
-- Keys are stored in `vault.bin`, encrypted with an AES-256-GCM key held in Android Keystore (StrongBox when available). The key is bound to the screen lock: usable only within 30 s after a biometric/PIN/pattern/password check. Without a screen lock the app refuses to run (fail closed).
-- The vault is written atomically (temp file, fsync, atomic rename). If the vault cannot be read, the app shows an error and blocks writes so it is never overwritten.
-- Reveal and export use a second Keystore key that requires a fresh authentication per use; the result counts only if that key operation succeeds.
-- No `INTERNET` permission, `FLAG_SECURE` on the window, `allowBackup=false`, cloud backup and device transfer excluded.
-- Codes are copied with the "sensitive" clipboard flag (Android 13+ hides the preview). Setup keys cannot be copied.
-- The app locks and wipes keys from memory as soon as it leaves the foreground; export is encrypted with the backup password before the file picker opens, so no plaintext secrets are held while it is open. If the stored data cannot be read (corruption, or the screen lock was removed), the app offers a retry and an explicitly confirmed erase-and-start-fresh, after which an encrypted backup can be imported. Nothing is wiped silently. Changing the app language recreates the screen and so re-locks it.
-- Removing the screen lock makes the Keystore key unusable, so the stored accounts become unreadable: keep an encrypted backup. Adding a fingerprint does not invalidate the vault.
-- Copied codes are cleared from the clipboard after 30 s (best effort). Setup-key fields use a password-type keyboard (no suggestions or learning). Backups larger than 2 MB are rejected.
-- Only standard platform crypto (`javax.crypto`, Keystore). No homemade primitives.
-- **Not independently audited. Not yet run on a real device or emulator by the author.** A rooted or compromised phone can read anything the app can.
-- Anyone who can unlock your phone can also unlock the app.
-- Losing the phone without an exported backup means losing the accounts; keep the original setup keys or a backup.
+## Security design
+- Accounts are stored in an AES-256-GCM encrypted file. The key lives in Android Keystore (StrongBox when available) and is bound to the screen lock: usable only within 30 s after a biometric, PIN, pattern or password check. With no screen lock the app refuses to run.
+- Codes are computed in Kotlin. The Dart UI never holds setup keys except when you add, reveal or export an account.
+- The app locks and wipes keys from memory as soon as it leaves the foreground. Export is encrypted with the backup password before the system file picker opens, so only ciphertext is kept while the picker is open.
+- The vault is written atomically. If the stored data cannot be read, the app blocks writes and offers a retry or an explicitly confirmed erase, after which an encrypted backup can be imported.
+- No internet permission. The window is hidden from screenshots and recent apps (FLAG_SECURE). Cloud backup is disabled.
+- Copied codes are marked sensitive and cleared after 30 s if the clipboard still holds that exact copy (best effort, only while the app process is alive).
+- Removing the screen lock makes the Keystore key unusable, so keep an encrypted backup.
 
 ## Build
-Requires JDK 17 and the Android SDK 34 (`ANDROID_HOME`). Then:
+Requires Flutter and JDK 17. Release signing reads `android/keystore.properties` (storeFile, storePassword, keyAlias, keyPassword), which is git-ignored. Do not commit keys.
 
-```
-gradle :app:testDebugUnitTest      # 10 JVM tests, including the RFC 6238 vectors
-gradle :app:assembleDebug          # app/build/outputs/apk/debug
-gradle :app:assembleRelease        # needs keystore.properties (ignored by git), see app/build.gradle.kts
-```
+    flutter build apk --release --target-platform android-arm64 --split-per-abi
 
-Minimum Android 11 (API 30). `keystore.properties` format: `storeFile`, `storePassword`, `keyAlias`, `keyPassword`.
+## Tests
+- `cd android && ./gradlew :app:testDebugUnitTest` runs the Kotlin tests: RFC 6238 and RFC 4226 vectors, Steam format, URI parsing, Google migration parsing with generated fake payloads, JSON and encrypted-export round trips.
+- `flutter test` runs the Dart flow tests against a fake native layer (portable). `RYOVX_SHOTS=1 flutter test --update-goldens` also renders fake-data screenshots into `shots/` and needs local Noto and Roboto fonts. This does not replace a test on a real device.
 
-## Layout
-`app/src/main/java/com/ryovx/auth`: `Totp`, `Base32`, `Account` (JSON + otpauth), `ExportCrypto`, `Vault`, `Gate`, `App` (screens), `Theme`.
-Strings are in `res/values`, `values-ar`, `values-ja`.
-
-## Not done yet
-QR scan, search/reorder, a ViewModel to survive recreation without re-locking, device testing, a size/security review, accessibility test with TalkBack, Japanese/Arabic proof-reading by a native speaker.
+## Limits
+Not yet run on a device. The APK is signed with a disposable test key. Test with dummy data only.
