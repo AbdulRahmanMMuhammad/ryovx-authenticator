@@ -44,7 +44,11 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName(if (hasKeystore) "ryovx" else "debug")
+            if (hasKeystore) {
+                signingConfig = signingConfigs.getByName("ryovx")
+            } else if (project.hasProperty("ryovxTestSign")) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -63,6 +67,7 @@ flutter {
 }
 
 dependencies {
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20231013")
 }
