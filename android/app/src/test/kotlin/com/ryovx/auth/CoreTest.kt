@@ -190,4 +190,40 @@ class CoreTest {
         val back = Codec.fromJson(ExportCrypto.decrypt(ExportCrypto.encrypt(plain, pw), pw)!!)
         assertArrayEquals(sha1, back[0].secret)
     }
+
+    @Test fun migrationEncodeRoundTrips() {
+        val list = listOf(
+            Account(issuer = "A", name = "x@y", secret = sha1, digits = 6),
+            Account(issuer = "B", name = "z", secret = sha256, algo = Algo.SHA256, digits = 8),
+            Account(issuer = "C", name = "h", secret = sha1, type = "hotp", counter = 7),
+            Account(issuer = "Steam", name = "s", secret = sha1, digits = 5, type = "steam"),
+            Account(issuer = "D", name = "p", secret = sha1, period = 60),
+        )
+        val e = Migration.encode(list)
+        assertEquals(2, e.skipped)
+        assertEquals(1, e.links.size)
+        val back = Migration.parse(e.links[0])!!.accounts
+        assertEquals(3, back.size)
+        assertEquals("A", back[0].issuer)
+        assertEquals(Algo.SHA256, back[1].algo)
+        assertEquals(8, back[1].digits)
+        assertEquals("hotp", back[2].type)
+        assertEquals(7L, back[2].counter)
+        assertArrayEquals(sha1, back[0].secret)
+    }
+
+    @Test fun migrationEncodeSplitsIntoBatches() {
+        val list = (1..13).map { Account(issuer = "S$it", name = "n$it", secret = sha1) }
+        val e = Migration.encode(list)
+        assertEquals(3, e.links.size)
+        assertEquals(13, e.links.sumOf { Migration.parse(it)!!.accounts.size })
+    }
+
+    @Test fun tagsSurviveJson() {
+        val a = Account(issuer = "A", name = "n", secret = sha1, tags = listOf("work", "Mine"))
+        val back = Codec.fromJson(Codec.toJson(listOf(a)))
+        assertEquals(listOf("work", "Mine"), back[0].tags)
+        val old = Codec.fromJson("""{"v":2,"accounts":[{"issuer":"A","name":"n","secret":"GEZDGNBVGY3TQOJQ"}]}""".toByteArray())
+        assertEquals(emptyList<String>(), old[0].tags)
+    }
 }
