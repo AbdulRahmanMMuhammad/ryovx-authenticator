@@ -29,18 +29,22 @@ android {
         versionName = flutter.versionName
     }
 
+    val hasKeystore = ksProps.getProperty("storeFile") != null
+
     signingConfigs {
-        create("ryovx") {
-            storeFile = file(ksProps.getProperty("storeFile"))
-            storePassword = ksProps.getProperty("storePassword")
-            keyAlias = ksProps.getProperty("keyAlias")
-            keyPassword = ksProps.getProperty("keyPassword")
+        if (hasKeystore) {
+            create("ryovx") {
+                storeFile = file(ksProps.getProperty("storeFile"))
+                storePassword = ksProps.getProperty("storePassword")
+                keyAlias = ksProps.getProperty("keyAlias")
+                keyPassword = ksProps.getProperty("keyPassword")
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.getByName("ryovx")
+            signingConfig = signingConfigs.getByName(if (hasKeystore) "ryovx" else "debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
