@@ -1,7 +1,7 @@
 name: ryovx_auth
 description: Ryovx Authenticator
 publish_to: none
-version: 0.2.0-test+3
+version: 0.3.2-test+6
 
 environment:
   sdk: ^3.14.0
@@ -11,9 +11,13 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  qr_flutter: ^4.1.0
+  cupertino_icons: ^1.0.8
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/logo.png
 
 dev_dependencies:
   flutter_test:
