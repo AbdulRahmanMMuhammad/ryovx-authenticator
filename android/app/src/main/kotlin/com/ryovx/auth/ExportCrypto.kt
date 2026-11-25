@@ -16,11 +16,7 @@ object ExportCrypto {
     const val MIN_PASSWORD = 10
 
     private fun key(password: CharArray, salt: ByteArray, it: Int): SecretKeySpec {
-        val spec = PBEKeySpec(password, salt, it, 256)
-        try {
-            val k = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-            return SecretKeySpec(k, "AES")
-        } finally { spec.clearPassword() }
+        return SecretKeySpec(Pbkdf2.derive(password, salt, it), "AES")
     }
 
     fun encrypt(plain: ByteArray, password: CharArray, iterations: Int = DEFAULT_ITERATIONS): ByteArray {
