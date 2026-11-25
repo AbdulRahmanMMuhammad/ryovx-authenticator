@@ -656,7 +656,8 @@ class Vm extends ChangeNotifier {
       case 'bad':
         return l.t('import_fail');
       default:
-        return l.t('err_save');
+        final c = e is String && e.contains(':') ? e.split(':').last : null;
+        return c == null ? l.t('err_save') : '${l.t('err_save')} ($c)';
     }
   }
 
@@ -736,6 +737,8 @@ class Vm extends ChangeNotifier {
         ? l.t('pw_bad')
         : r['err'] == 'nolock'
         ? l.t('nolock_body')
+        : r['err'] == 'canceled'
+        ? ''
         : errText(r['err']);
   }
 
