@@ -29,6 +29,6 @@ o=['const List<(String, int, List<String>)> brandData = [']
 for s,h,n in rows:
     o.append("  ('%s', 0xFF%s, [%s])," % (s,h,', '.join("'%s'"%x.replace("'","") for x in n)))
 o.append('];')
-open(os.path.join(root,'lib','brands_data.dart'),'w').write('\n'.join(o)+'\n')
+open(os.path.join(root,'lib','utils','BrandsData.utils.dart'),'w').write('\n'.join(o)+'\n')
 open(os.path.join(root,'assets','brands','COVERAGE.md'),'w').write('Simple Icons 16.38.1 (CC0 1.0). Bundled glyphs: '+', '.join(r[0] for r in rows)+'\nNot bundled: any brand without a glyph here uses a coloured initial tile. Requested glyphs that Simple Icons no longer provides (adobe, amazon, linkedin, microsoft, nintendo, openai, slack, yahoo) are not included and no substitute shapes were drawn. No trademark clearance is claimed.\n')
 print(len(rows))
