@@ -11,6 +11,7 @@ import 'package:ryovx_auth/utils/Brands.utils.dart';
 import 'package:ryovx_auth/utils/Glass.utils.dart';
 import 'package:ryovx_auth/utils/Vm.utils.dart';
 import 'package:ryovx_auth/utils/Service.utils.dart';
+import 'package:ryovx_auth/utils/Tour.utils.dart';
 
 const ch = MethodChannel('ryovx/core');
 
@@ -165,6 +166,7 @@ class Fake {
 }
 
 Future<Fake> boot(WidgetTester t, {void Function(Fake)? setup}) async {
+  Tour.reset();
   final fake = Fake();
   setup?.call(fake);
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -254,6 +256,10 @@ void main() {
       await tap(t, find.text('لا، ابدأ من جديد'));
       expect(f.prefs['onboarded'], 'yes');
       expect(f.calls.contains('unlock'), true);
+      await t.pump(const Duration(seconds: 2));
+      expect(Tour.active, true);
+      await tap(t, find.text('تخطي'));
+      expect(Tour.active, false);
       await end(t);
     },
   );
@@ -275,6 +281,12 @@ void main() {
     await settle(t, 600);
     expect(find.text('Transfer Codes'), findsWidgets);
     expect(find.text('Ryovx protected'), findsOneWidget);
+    expect(Tour.active, false);
+    await tap(t, find.byIcon(CupertinoIcons.back).first);
+    await t.pump(const Duration(seconds: 2));
+    expect(Tour.active, true);
+    await tap(t, find.text('Skip'));
+    expect(Tour.active, false);
     await end(t);
   });
 
