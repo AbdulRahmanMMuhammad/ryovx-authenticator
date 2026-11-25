@@ -83,14 +83,10 @@ class _AddPageState extends BasePageState<AddPage> {
   Widget build(BuildContext context) {
     final l = widget.vm.l;
     return Tour.scope(
+      1,
       (tc) => GPage(
         title: l.t('add'),
         backLabel: l.t('back'),
-        trailing: Tour.help(tc, l, [
-          Tour.addScan,
-          Tour.addMode,
-          Tour.addFields,
-        ]),
         children: [
           Tour.step(
             Tour.addScan,
