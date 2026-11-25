@@ -43,6 +43,38 @@ class Account(
 }
 
 object Codec {
+    @Volatile var services: String = ""
+
+    fun cleanServices(raw: String): JSONObject {
+        val out = JSONObject()
+        val src = try { JSONObject(raw.ifBlank { "{}" }) } catch (e: Exception) { return out }
+        val keys = src.keys()
+        var n = 0
+        while (keys.hasNext() && n < 200) {
+            val k = keys.next()
+            val v = src.optJSONObject(k) ?: continue
+            val name = v.optString("n")
+            if (name.isBlank() || name.length > 100) continue
+            val logo = v.optString("l")
+            out.put(k.take(100), JSONObject().put("n", name).put("d", v.optString("d").take(300)).put("l", if (logo.length > 160_000) "" else logo))
+            n++
+        }
+        return out
+    }
+
+    fun servicesOf(bytes: ByteArray): String = try {
+        val o = JSONObject(String(bytes, Charsets.UTF_8)).optJSONObject("services")
+        if (o == null) "" else cleanServices(o.toString()).let { if (it.length() == 0) "" else it.toString() }
+    } catch (e: Exception) { "" }
+
+    fun mergeServices(current: String, incoming: String): String {
+        val a = cleanServices(current)
+        val b = cleanServices(incoming)
+        val keys = b.keys()
+        while (keys.hasNext()) { val k = keys.next(); if (!a.has(k)) a.put(k, b.get(k)) }
+        return if (a.length() == 0) "" else a.toString()
+    }
+
     fun toJson(list: List<Account>): ByteArray {
         val arr = JSONArray()
         for (a in list) arr.put(JSONObject().apply {
@@ -52,7 +84,10 @@ object Codec {
             put("type", a.type); put("counter", a.counter)
             put("tags", JSONArray(a.tags))
         })
-        return JSONObject().put("v", 3).put("accounts", arr).toString().toByteArray(Charsets.UTF_8)
+        val root = JSONObject().put("v", 3).put("accounts", arr)
+        val sv = cleanServices(services)
+        if (sv.length() > 0) root.put("services", sv)
+        return root.toString().toByteArray(Charsets.UTF_8)
     }
 
     fun fromJson(bytes: ByteArray): List<Account> {
