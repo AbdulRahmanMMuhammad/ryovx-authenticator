@@ -1,6 +1,5 @@
 package com.ryovx.auth
 
-import java.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLDecoder
@@ -56,7 +55,7 @@ object Codec {
             val name = v.optString("n")
             if (name.isBlank() || name.length > 100) continue
             val logo = v.optString("l")
-            out.put(k.take(100), JSONObject().put("n", name).put("d", v.optString("d").take(300)).put("l", if (logo.length > 160_000) "" else logo))
+            out.put(k.take(100), JSONObject().put("n", name).put("d", v.optString("d").take(300)).put("l", if (logo.length > 160_000) "" else logo).put("w", v.optString("w").take(253).let { if (it.isEmpty() || IconFetch.normalizeDomain(it) == it) it else "" }))
             n++
         }
         return out
@@ -189,7 +188,7 @@ object Migration {
                 field(p, 1, e.toByteArray())
             }
             num(p, 2, 1); num(p, 3, chunks.size.toLong()); num(p, 4, i.toLong()); num(p, 5, batch.toLong())
-            "otpauth-migration://offline?data=" + URLEncoder.encode(Base64.getEncoder().encodeToString(p.toByteArray()), "UTF-8")
+            "otpauth-migration://offline?data=" + URLEncoder.encode(B64.encode(p.toByteArray()), "UTF-8")
         }
         return Encoded(links, list.size - ok.size)
     }
@@ -226,7 +225,7 @@ object Migration {
         if (q < 0) return null
         val raw = try {
             val data = URLDecoder.decode(s.substring(q + 5).substringBefore('&').replace("+", "%2B"), "UTF-8")
-            Base64.getMimeDecoder().decode(data)
+            B64.decode(data)
         } catch (e: Exception) { return null }
         val ok = ArrayList<Account>()
         var skipped = 0
