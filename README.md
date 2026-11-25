@@ -1,13 +1,13 @@
 # Ryovx Authenticator
 
-Offline authenticator app for Android, built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese. Status: test build 0.3.2-test (versionCode 6), not independently audited, not run on a device yet, not for real accounts.
+Offline authenticator app for Android, built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese, Chinese, Russian. Status: test build 0.3.3-test (versionCode 7), not independently audited, not run on a device yet, not for real accounts.
 
 ## Features
 - TOTP (SHA-1, SHA-256, SHA-512, 5 to 10 digits, custom period) and HOTP with a next-code button. Steam accounts that were imported keep working, but Steam cannot be created.
-- Add by scanning a QR code (Google code scanner from Google Play services), by pasting an otpauth:// link, or by typing the setup key. Google Authenticator export links (otpauth-migration://) are imported.
+- Add by scanning a QR code (in-app camera scanner using CameraX and ZXing, decoded on the device), by pasting an otpauth:// link, or by typing the setup key. Google Authenticator export links (otpauth-migration://) are imported.
 - Tags (defaults plus custom), service filters, search, multi-select with bulk tag, export and delete.
 - Transfer: "Any authenticator" imports and exports Google Authenticator migration QR codes. "Ryovx protected" exports an encrypted file (PBKDF2-HMAC-SHA256 600k + AES-256-GCM, password of 10+ characters).
-- Onboarding: language, theme (light, dark AMOLED, device), features, Terms and Privacy consent, then the Google Authenticator question.
+- Onboarding: language, theme (light, dark AMOLED, device), features, End User License Agreement and Privacy consent, then the Google Authenticator question.
 - Light, dark or system theme. Language: system, English, Arabic or Japanese.
 
 ## Security design
@@ -17,9 +17,9 @@ Offline authenticator app for Android, built with Flutter (Dart UI) over a small
 - No lock: the vault is encrypted with a Keystore key that needs no authentication, and the app opens without a prompt. Anyone who opens the app on an unlocked phone sees the codes.
 - Switching modes writes the new vault first, commits the setting, then removes the old one. The vault can be read under either Keystore key if a switch is interrupted.
 - Codes are computed in Kotlin. The Dart UI never holds setup keys except when you add, reveal or export an account.
-- The app locks and wipes keys from memory when it leaves the foreground. While the scanner or a file picker is open it stays unlocked for at most 3 minutes after the app goes to the background.
+- The app locks and wipes keys from memory when it leaves the foreground. While the file picker is open it stays unlocked for at most 3 minutes after the app goes to the background.
 - The vault is written atomically. If it cannot be read, the app blocks writes and offers a retry or an explicitly confirmed erase.
-- The app declares no internet permission (the scanner dependency's permissions are removed). Google Play services runs the scanner and may use the network itself. The window is hidden from screenshots and recent apps. Cloud backup is disabled.
+- The app declares no internet permission and requests the camera permission only for scanning. The window is hidden from screenshots and recent apps. Cloud backup is disabled.
 - Copied codes are marked sensitive and cleared after 30 s if the clipboard still holds that exact copy (best effort).
 - Sensitive actions (reveal, export, delete) ask again for the device lock or app password when that setting is on.
 
@@ -39,8 +39,10 @@ Release builds need `android/keystore.properties` (git-ignored) with storeFile, 
 - `flutter test` runs the Dart flow tests against a fake native layer. This does not replace a test on a real device.
 
 ## Limits
-Not run on a device. Arabic and Japanese text is machine-written and not native-reviewed. The Terms and Privacy text is a draft; its contact is the WhatsApp link supplied by the owner (no email, no country). Test with dummy data only.
+Not run on a device. Arabic, Japanese, Chinese and Russian text is machine-written and not native-reviewed. The EULA and Privacy texts (legal/*.md, compiled by tools/md2legal.py into lib/legal_data.dart) are translated wording and have not had legal review; the contact is the WhatsApp link supplied by the owner (no email). Test with dummy data only.
 
-Consent versioning: the accepted policy version is stored (currently terms-v1). If it differs from the version in the app, a consent screen is shown again before the app opens.
+Consent versioning: the accepted policy version is stored (currently eula-v1). If it differs from the version in the app, a consent screen is shown again before the app opens.
 
 Brand assets: the logo is stored as a text alpha mask in tools/logo_mask.b64. Run `python3 tools/gen_assets.py` (needs Pillow) to regenerate assets/logo.png and the launcher icons (drawable-nodpi foreground and the mipmap PNGs) before building. The script is deterministic.
+
+Backups and transfer files use the .rac extension (Ryovx Authenticator Codes). Import accepts any file name.
