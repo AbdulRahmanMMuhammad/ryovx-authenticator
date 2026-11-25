@@ -133,7 +133,7 @@ class Fake {
           'reauth': prefs['reauth'] ?? 'on',
           'onboarded': prefs['onboarded'] ?? 'no',
           'tags': prefs['tags'] ?? '',
-          'consent': prefs['consent'] ?? 'terms-v1',
+          'consent': prefs['consent'] ?? 'eula-v1',
         };
       case 'setPref':
         prefs[m.arguments['key']] = m.arguments['value'];
@@ -212,7 +212,7 @@ void main() {
       expect(find.text('قبل أن تبدأ'), findsOneWidget);
       await tap(t, find.text('قرأت وأوافق'));
       await tap(t, find.text('متابعة'));
-      expect(f.prefs['consent'], 'terms-v1');
+      expect(f.prefs['consent'], 'eula-v1');
       expect(find.text('هل لديك Google Authenticator؟'), findsOneWidget);
       await tap(t, find.text('لا، ابدأ من جديد'));
       expect(f.prefs['onboarded'], 'yes');
@@ -281,24 +281,21 @@ void main() {
     await end(t);
   });
 
-  testWidgets('grid and service views, scope and tag manager', (t) async {
+  testWidgets('grid and service views and tag manager', (t) async {
     await boot(t);
     await tap(t, find.byIcon(CupertinoIcons.square_grid_2x2));
     expect(find.text('Acme Cloud'), findsWidgets);
     await tap(t, find.byIcon(CupertinoIcons.folder));
     expect(find.text('alice@example.com'), findsNothing);
-    expect(find.textContaining('1  ·  accounts'), findsWidgets);
+    expect(find.textContaining('1 account'), findsWidgets);
     await tap(t, find.text('Acme Cloud'));
     expect(find.text('bob'), findsOneWidget);
     expect(find.text('Example'), findsNothing);
     await tap(t, find.byIcon(CupertinoIcons.list_bullet));
-    await tap(t, find.text('Services only'));
     await t.drag(find.byType(ListView).first, const Offset(0, 800));
     await settle(t, 300);
     await t.enterText(find.byType(TextField), 'alice');
     await settle(t, 400);
-    expect(find.text('alice@example.com'), findsNothing);
-    await tap(t, find.text('Accounts only'));
     expect(find.text('alice@example.com'), findsOneWidget);
     await t.drag(find.byType(ListView).first, const Offset(0, 800));
     await settle(t, 300);
@@ -494,7 +491,7 @@ void main() {
     expect(find.text('Example'), findsNothing);
     await tap(t, find.text('I have read and agree'));
     await tap(t, find.text('Continue'));
-    expect(f.prefs['consent'], 'terms-v1');
+    expect(f.prefs['consent'], 'eula-v1');
     expect(find.text('Example'), findsWidgets);
     await end(t);
   });
@@ -535,7 +532,6 @@ void main() {
       await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
       await tap(t, find.text('Settings'));
       await tap(t, find.text('No lock'));
-      await tap(t, find.text('Save'));
       expect(f.args['setLock']!['mode'], 'none');
       await end(t);
     },
