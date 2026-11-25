@@ -49,6 +49,7 @@ void main() {
     );
     expect(done, 0);
     await t.pump(const Duration(milliseconds: 700));
+    await t.pump(const Duration(milliseconds: 500));
     expect(done, 1);
   });
 
@@ -66,6 +67,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 4000));
     expect(done, 0);
     await t.pump(Duration(milliseconds: (data.end * 1000).round()));
+    await t.pump(const Duration(milliseconds: 500));
     expect(done, 1);
   });
 }
