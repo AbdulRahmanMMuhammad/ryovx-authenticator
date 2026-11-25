@@ -58,7 +58,7 @@ class _PwPageState extends BasePageState<PwPage> {
     b.clear();
     setState(() {
       busy = false;
-      err = r;
+      err = (r == null || r.isEmpty) ? null : r;
     });
     if (r == null) {
       vm.say(l.t('pw_ok'));
