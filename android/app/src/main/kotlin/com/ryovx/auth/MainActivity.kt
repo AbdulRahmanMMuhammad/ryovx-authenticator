@@ -224,6 +224,21 @@ class MainActivity : FlutterActivity() {
                     r.success(mapOf("ok" to ok, "err" to err))
                 }
             }
+            "update" -> {
+                val a = accounts.firstOrNull { it.id == call.argument<String>("id") }
+                val issuer = (call.argument<String>("issuer") ?: "").trim().take(80)
+                val name = (call.argument<String>("name") ?: "").trim().take(120)
+                if (!open || a == null || name.isEmpty()) { r.success(mapOf("ok" to false, "err" to "none")); return }
+                if (accounts.any { it !== a && it.issuer == issuer && it.name == name && it.secret.contentEquals(a.secret) }) { r.success(mapOf("ok" to false, "err" to "dup")); return }
+                val bi = a.issuer
+                val bn = a.name
+                a.issuer = issuer
+                a.name = name
+                persist(accounts, title) { ok, err ->
+                    if (!ok) { a.issuer = bi; a.name = bn }
+                    r.success(mapOf("ok" to ok, "err" to err))
+                }
+            }
             "hotpNext" -> {
                 val a = accounts.firstOrNull { it.id == call.argument<String>("id") }
                 if (a == null) { r.success(mapOf("ok" to false, "err" to "none")); return }
@@ -321,17 +336,29 @@ class MainActivity : FlutterActivity() {
                 r.success(true)
             }
             "resetVault" -> { vault.reset(); pw.delete(); prefs().edit().putString("lock", "device").apply(); accounts = emptyList(); vaultError = false; r.success(true) }
+            "eraseAll" -> {
+                if (!open) { r.success(mapOf("ok" to false, "err" to "locked")); return }
+                sens(title, call, true) { ok ->
+                    if (!ok) r.success(mapOf("ok" to false, "err" to gate.lastError))
+                    else {
+                        vault.reset(); pw.delete()
+                        prefs().edit().putString("lock", "device").apply()
+                        accounts = emptyList(); vaultError = false
+                        r.success(mapOf("ok" to true))
+                    }
+                }
+            }
             "getPrefs" -> {
                 val p = prefs()
                 r.success(mapOf("theme" to p.getString("theme", "system"), "lang" to p.getString("lang", "system"),
                     "lock" to p.getString("lock", "device"), "reauth" to p.getString("reauth", "on"),
                     "onboarded" to p.getString("onboarded", "no"), "tags" to p.getString("tags", ""),
                     "consent" to p.getString("consent", "no"), "view" to p.getString("view", "list"),
-                    "icons" to p.getString("icons", "on"), "svc" to p.getString("svc", "")))
+                    "anim" to p.getString("anim", "on"), "icons" to p.getString("icons", "on"), "svc" to p.getString("svc", "")))
             }
             "setPref" -> {
                 val k = call.argument<String>("key") ?: ""
-                if (k !in setOf("theme", "lang", "reauth", "onboarded", "tags", "consent", "view", "icons", "svc")) { r.success(false); return }
+                if (k !in setOf("theme", "lang", "reauth", "onboarded", "tags", "consent", "view", "icons", "svc", "anim")) { r.success(false); return }
                 prefs().edit().putString(k, call.argument<String>("value")).apply()
                 r.success(true)
             }
