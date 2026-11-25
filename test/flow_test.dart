@@ -2,12 +2,14 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:ryovx_auth/brands.dart';
-import 'package:ryovx_auth/browse.dart';
-import 'package:ryovx_auth/glass.dart';
-import 'package:ryovx_auth/home.dart';
 import 'package:ryovx_auth/main.dart';
+import 'package:ryovx_auth/utils/Account.utils.dart';
+import 'package:ryovx_auth/utils/Brands.utils.dart';
+import 'package:ryovx_auth/utils/Glass.utils.dart';
+import 'package:ryovx_auth/utils/Vm.utils.dart';
+import 'package:ryovx_auth/utils/Service.utils.dart';
 
 const ch = MethodChannel('ryovx/core');
 
@@ -20,6 +22,7 @@ class Fake {
   String scanText = 'otpauth://totp/Svc:me?secret=JBSWY3DPEHPK3PXP&issuer=Svc';
   String pwUnlock = 'rightpassword';
   String svcStore = '';
+  bool iconOk = true;
   final calls = <String>[];
   final args = <String, Map>{};
   var accts = <Map<String, dynamic>>[
@@ -136,11 +139,15 @@ class Fake {
           'reauth': prefs['reauth'] ?? 'on',
           'onboarded': prefs['onboarded'] ?? 'no',
           'tags': prefs['tags'] ?? '',
-          'consent': prefs['consent'] ?? 'eula-v1',
+          'consent': prefs['consent'] ?? 'legal-v2',
           'svc': prefs['svc'] ?? '',
         };
       case 'getServices':
         return {'ok': true, 'svc': svcStore};
+      case 'fetchIcon':
+        return iconOk
+            ? {'ok': true, 'png': 'aWNvbg=='}
+            : {'ok': false, 'err': 'net'};
       case 'setServices':
         svcStore = m.arguments['svc'] as String;
         return {'ok': true};
@@ -163,7 +170,13 @@ Future<Fake> boot(WidgetTester t, {void Function(Fake)? setup}) async {
       .setMockMethodCallHandler(ch, fake.handle);
   t.view.physicalSize = const Size(1080, 2340);
   t.view.devicePixelRatio = 3;
-  await t.pumpWidget(const RyovxApp());
+  await t.pumpWidget(
+    LiquidGlassWidgets.wrap(
+      theme: const GlassThemeData.ios27(),
+      brightnessResolver: Theme.maybeBrightnessOf,
+      child: const RyovxApp(),
+    ),
+  );
   await t.pump();
   await settle(t, 900);
   return fake;
@@ -222,7 +235,7 @@ void main() {
       expect(find.text('قبل أن تبدأ'), findsOneWidget);
       await tap(t, find.text('قرأت وأوافق'));
       await tap(t, find.text('متابعة'));
-      expect(f.prefs['consent'], 'eula-v1');
+      expect(f.prefs['consent'], 'legal-v2');
       expect(find.text('هل لديك Google Authenticator؟'), findsOneWidget);
       await tap(t, find.text('لا، ابدأ من جديد'));
       expect(f.prefs['onboarded'], 'yes');
@@ -390,7 +403,7 @@ void main() {
   testWidgets('manual add sends the typed fields', (t) async {
     final f = await boot(t);
     await openAdd(t);
-    final fields = find.byType(TextField);
+    final fields = find.byType(EditableText);
     await t.enterText(fields.at(0), 'Svc');
     await t.enterText(fields.at(1), 'me');
     await t.enterText(fields.at(2), 'JBSWY3DPEHPK3PXP');
@@ -441,10 +454,10 @@ void main() {
     (t) async {
       await boot(t, setup: (f) => f.prefs['lock'] = 'password');
       expect(find.text('Enter your app password'), findsOneWidget);
-      await t.enterText(find.byType(TextField), 'wrongpassword');
+      await t.enterText(find.byType(EditableText), 'wrongpassword');
       await tap(t, find.text('Unlock'));
       expect(find.text('Wrong password.'), findsOneWidget);
-      await t.enterText(find.byType(TextField), 'rightpassword');
+      await t.enterText(find.byType(EditableText), 'rightpassword');
       await tap(t, find.text('Unlock'));
       expect(find.textContaining('Example'), findsWidgets);
       await end(t);
@@ -458,7 +471,7 @@ void main() {
     await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
     await tap(t, find.text('Settings'));
     await tap(t, find.text('App password').first);
-    final fields = find.byType(TextField);
+    final fields = find.byType(EditableText);
     await t.enterText(fields.at(0), 'short');
     await t.enterText(fields.at(1), 'short');
     await tap(t, find.text('Save'));
@@ -501,7 +514,7 @@ void main() {
     expect(find.textContaining('Example'), findsNothing);
     await tap(t, find.text('I have read and agree'));
     await tap(t, find.text('Continue'));
-    expect(f.prefs['consent'], 'eula-v1');
+    expect(f.prefs['consent'], 'legal-v2');
     expect(find.textContaining('Example'), findsWidgets);
     await end(t);
   });
@@ -564,23 +577,74 @@ void main() {
     await end(t);
   });
 
-  testWidgets('a saved service record is stored with its description', (
-    t,
-  ) async {
-    final f = await boot(t);
+  testWidgets('the plus menu has no Add service entry', (t) async {
+    await boot(t);
     await tap(t, find.byIcon(CupertinoIcons.add_circled_solid));
-    await tap(t, find.text('Add service'));
-    final fs = find.descendant(
-      of: find.byType(ServiceEditor),
-      matching: find.byType(TextField),
-    );
-    await t.enterText(fs.first, 'Acme Mail');
-    await t.enterText(fs.last, 'Work inbox');
-    await tap(t, find.text('Save'));
-    expect(f.svcStore, contains('Acme Mail'));
-    expect(f.svcStore, contains('Work inbox'));
-    expect(f.prefs.containsKey('svc'), false);
+    expect(find.text('Add service'), findsNothing);
     await end(t);
+  });
+
+  testWidgets('a service domain is saved and its icon fetched', (t) async {
+    final f = await boot(t);
+    await tap(t, find.byIcon(CupertinoIcons.ellipsis).first);
+    await tap(t, find.text('Service settings').first);
+    final field = find.descendant(
+      of: find.byType(ServiceSheet),
+      matching: find.byType(EditableText),
+    );
+    await t.enterText(field, 'https://Example.com/path');
+    await tap(t, find.text('Save').last);
+    expect(f.calls.contains('fetchIcon'), true);
+    expect(f.args['fetchIcon']!['domain'], 'example.com');
+    expect(f.svcStore, contains('"w":"example.com"'));
+    expect(f.svcStore, contains('aWNvbg=='));
+    await end(t);
+  });
+
+  testWidgets('a failed icon fetch keeps the domain and no icon', (t) async {
+    final f = await boot(t, setup: (f) => f.iconOk = false);
+    await tap(t, find.byIcon(CupertinoIcons.ellipsis).first);
+    await tap(t, find.text('Service settings').first);
+    final field = find.descendant(
+      of: find.byType(ServiceSheet),
+      matching: find.byType(EditableText),
+    );
+    await t.enterText(field, 'example.com');
+    await tap(t, find.text('Save').last);
+    expect(f.svcStore, contains('"w":"example.com"'));
+    expect(f.svcStore, contains('"l":""'));
+    expect(find.textContaining('automatic logo'), findsWidgets);
+    await end(t);
+  });
+
+  testWidgets('an invalid domain is rejected without a request', (t) async {
+    final f = await boot(t);
+    await tap(t, find.byIcon(CupertinoIcons.ellipsis).first);
+    await tap(t, find.text('Service settings').first);
+    final field = find.descendant(
+      of: find.byType(ServiceSheet),
+      matching: find.byType(EditableText),
+    );
+    await t.enterText(field, '192.168.1.1');
+    await tap(t, find.text('Save').last);
+    expect(f.calls.contains('fetchIcon'), false);
+    expect(f.svcStore, '');
+    await end(t);
+  });
+
+  test('domain normalisation rejects local and address forms', () {
+    for (final bad in [
+      'localhost',
+      '10.0.0.1',
+      'a.local',
+      'nodot',
+      'bad_host.com',
+      'x.internal',
+      '1.2.3.4',
+    ]) {
+      expect(Vm.normalizeDomain(bad), isNull, reason: bad);
+    }
+    expect(Vm.normalizeDomain(' HTTPS://Example.COM/a '), 'example.com');
   });
 
   testWidgets(
@@ -614,4 +678,61 @@ void main() {
       await end(t);
     },
   );
+
+  testWidgets('the guided tour starts from How it works and shows five steps', (t) async {
+    await boot(t);
+    await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
+    await tap(t, find.text('How it works'));
+    await settle(t, 800);
+    await t.tap(find.text('Start the guided tour'));
+    await settle(t, 600);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Find an account by service name or account name.'), findsOneWidget);
+    for (final d in [
+      'Switch between list, grid and Services. Service logos appear in the Services view only.',
+      'Filter your accounts by tag, or tap the tag button to manage tags.',
+      'Add an account here, or create and manage tags.',
+      'Transfer codes, open Settings, How it works and About.',
+    ]) {
+      await t.tapAt(const Offset(200, 400));
+      await settle(t, 600);
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text(d), findsOneWidget, reason: d);
+    }
+    await end(t);
+  });
+
+  testWidgets('Transfer, Settings and Add pages have their own guided steps', (t) async {
+    await boot(t);
+    for (final c in [
+      ('Transfer Codes', 'Other authenticator apps', 'Ryovx encrypted backup'),
+      ('Settings', 'Look and language', 'Security'),
+    ]) {
+      await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
+      await tap(t, find.text(c.$1));
+      await settle(t, 800);
+      await t.tap(find.byIcon(CupertinoIcons.question_circle));
+      await settle(t, 600);
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text(c.$2), findsOneWidget);
+      await t.tapAt(const Offset(200, 500));
+      await settle(t, 600);
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text(c.$3), findsOneWidget);
+      for (var k = 0; k < 3; k++) {
+        await t.tapAt(const Offset(200, 120));
+        await settle(t, 600);
+        await t.pump(const Duration(seconds: 1));
+      }
+      await tap(t, find.byIcon(CupertinoIcons.back).first);
+      await settle(t, 600);
+    }
+    await tap(t, find.text('Add account'));
+    await settle(t, 800);
+    await t.tap(find.byIcon(CupertinoIcons.question_circle));
+    await settle(t, 600);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Scan a QR code'), findsOneWidget);
+    await end(t);
+  });
 }
