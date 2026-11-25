@@ -41,7 +41,6 @@ class MainActivity : FlutterActivity() {
     private var pendingExport: ByteArray? = null
     private var pendingImport: ByteArray? = null
     private var pendingScan: MethodChannel.Result? = null
-    private var pendingLogo: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -359,14 +358,19 @@ class MainActivity : FlutterActivity() {
                     r.success(mapOf("ok" to ok, "err" to err))
                 }
             }
-            "pickLogo" -> {
-                if (!open) { r.success(mapOf("ok" to false)); return }
-                external = true
-                pendingLogo = r
-                startActivityForResult(
-                    Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),
-                    14
-                )
+            "fetchIcon" -> {
+                if (!open) { r.success(mapOf("ok" to false, "err" to "locked")); return }
+                val d = call.argument<String>("domain") ?: ""
+                Thread {
+                    val res: Map<String, Any?> = try {
+                        mapOf("ok" to true, "png" to IconFetch.fetch(d))
+                    } catch (e: IconFetch.Fail) {
+                        mapOf("ok" to false, "err" to e.code)
+                    } catch (e: Throwable) {
+                        mapOf("ok" to false, "err" to "net")
+                    }
+                    runOnUiThread { r.success(res) }
+                }.start()
             }
             "scan" -> {
                 if (!open) { r.success(mapOf("ok" to false, "err" to "locked")); return }
@@ -452,14 +456,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         external = false
-        if (requestCode == 14) {
-            val cb = pendingLogo
-            pendingLogo = null
-            val u = data?.data
-            val png = if (resultCode == RESULT_OK && u != null) logoPng(u) else null
-            cb?.success(if (png != null) mapOf("ok" to true, "png" to png) else mapOf("ok" to false))
-            return
-        }
+        if (requestCode == Gate.REQUEST_CODE) { gate.onCredentialResult(resultCode); return }
         if (requestCode == 13) {
             val cb = pendingScan
             pendingScan = null
@@ -480,32 +477,20 @@ class MainActivity : FlutterActivity() {
         } else if (requestCode == 12) {
             if (resultCode != RESULT_OK || uri == null) return
             val max = 2_000_000
-            val bytes = try { contentResolver.openInputStream(uri)?.use { it.readNBytes(max + 1) } } catch (e: Exception) { null }
+            val bytes = try { contentResolver.openInputStream(uri)?.use { readCapped(it, max + 1) } } catch (e: Exception) { null }
             if (bytes == null || bytes.isEmpty() || bytes.size > max) ch.invokeMethod("picked", if (bytes != null && bytes.size > max) "big" else "bad")
             else { pendingImport = bytes; ch.invokeMethod("picked", "ok") }
         }
     }
 
-    private fun logoPng(u: android.net.Uri): String? = try {
-        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
-        if (o.outWidth <= 0 || o.outHeight <= 0 || o.outWidth.toLong() * o.outHeight > 40_000_000L) null
-        else {
-            var s = 1
-            while (o.outWidth / (s * 2) >= 256 && o.outHeight / (s * 2) >= 256) s *= 2
-            val d = android.graphics.BitmapFactory.Options().apply { inSampleSize = s }
-            val b = contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, d) }
-            if (b == null) null
-            else {
-                val side = minOf(b.width, b.height)
-                val sq = android.graphics.Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
-                val out = android.graphics.Bitmap.createScaledBitmap(sq, 128, 128, true)
-                val bo = java.io.ByteArrayOutputStream()
-                out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bo)
-                if (bo.size() > 120_000) null else android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP)
-            }
+    private fun readCapped(i: java.io.InputStream, cap: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        while (out.size() < cap) {
+            val n = i.read(buf, 0, minOf(buf.size, cap - out.size()))
+            if (n < 0) break
+            out.write(buf, 0, n)
         }
-    } catch (e: Exception) {
-        null
+        return out.toByteArray()
     }
 }
