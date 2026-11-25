@@ -8,8 +8,8 @@ import java.util.UUID
 
 class Account(
     val id: String = UUID.randomUUID().toString(),
-    val issuer: String,
-    val name: String,
+    var issuer: String,
+    var name: String,
     val secret: ByteArray,
     val algo: Algo = Algo.SHA1,
     val digits: Int = 6,
@@ -55,7 +55,7 @@ object Codec {
             val name = v.optString("n")
             if (name.isBlank() || name.length > 100) continue
             val logo = v.optString("l")
-            out.put(k.take(100), JSONObject().put("n", name).put("d", v.optString("d").take(300)).put("l", if (logo.length > 160_000) "" else logo).put("w", v.optString("w").take(253).let { if (it.isEmpty() || IconFetch.normalizeDomain(it) == it) it else "" }))
+            out.put(k.take(100), JSONObject().put("n", name).put("d", v.optString("d").take(300)).put("l", if (logo.length > 160_000) "" else logo).put("w", v.optString("w").take(253).let { if (it.isEmpty() || IconFetch.normalizeDomain(it) == it) it else "" }).put("t", v.optString("t").take(13).let { t -> if (t.all { c -> c.isDigit() }) t else "" }))
             n++
         }
         return out
