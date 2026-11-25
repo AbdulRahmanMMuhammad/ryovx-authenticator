@@ -1,13 +1,11 @@
 package com.ryovx.auth
 
 import android.content.Context
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -46,15 +44,22 @@ class Vault(context: Context, var auth: Boolean = true) {
                 .setKeySize(256)
             if (auth) {
                 b.setUserAuthenticationRequired(true)
-                    .setUserAuthenticationParameters(AUTH_WINDOW_SECONDS, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
                     .setInvalidatedByBiometricEnrollment(false)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    b.setUserAuthenticationParameters(AUTH_WINDOW_SECONDS, KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL)
+                } else {
+                    @Suppress("DEPRECATION")
+                    b.setUserAuthenticationValidityDurationSeconds(AUTH_WINDOW_SECONDS)
+                }
             }
-            if (strongBox) b.setIsStrongBoxBacked(true)
+            if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) b.setIsStrongBoxBacked(true)
             val g = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
             g.init(b.build())
             return g.generateKey()
         }
-        return try { gen(true) } catch (e: StrongBoxUnavailableException) { gen(false) }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try { gen(true) } catch (e: java.security.ProviderException) { gen(false) }
+        } else gen(false)
     }
 
     fun load(): List<Account> {
@@ -92,7 +97,7 @@ class Vault(context: Context, var auth: Boolean = true) {
         c.updateAAD(aad)
         val out = c.iv + c.doFinal(Codec.toJson(list))
         FileOutputStream(tmp).use { it.write(out); it.fd.sync() }
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        check(tmp.renameTo(file)) { "vault write failed" }
     }
 
     companion object {
