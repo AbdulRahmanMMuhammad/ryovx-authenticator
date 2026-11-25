@@ -183,7 +183,7 @@ const Map<String, List<(String, String, bool)>> legalData = {
     ),
     (
       r'''1. Parties and definitions''',
-      r'''1.1 "Developer" means عبدالرحمن محمد ربيع أحمد, the founder, owner and developer of Ryovx and of the App. "Ryovx" is the name and brand of the App and of its related products.
+      r'''1.1 "Developer" means AbdulRahman Muhammad Rabie Ahmed (عبدالرحمن محمد ربيع أحمد), the founder, owner and developer of Ryovx and of the App. "Ryovx" is the name and brand of the App and of its related products.
 1.2 "App" means Ryovx Authenticator for Android, including its code, design, logo, text, translations and any updates.
 1.3 "You" means the individual who installs or uses the App.
 1.4 "Personal Use" means use by an individual, on that individual's own device, for that individual's own accounts, including work accounts. An employee or member of an organization who chooses to use the App on his or her own is a personal user.
@@ -279,7 +279,7 @@ const Map<String, List<(String, String, bool)>> legalData = {
     ),
     (
       r'''1. Who is responsible''',
-      r'''The App is developed and owned by عبدالرحمن محمد ربيع أحمد, who publishes it under the Ryovx brand (the "Developer"). Contact: WhatsApp, https://wa.me/@MsgRyovx.''',
+      r'''The App is developed and owned by AbdulRahman Muhammad Rabie Ahmed (عبدالرحمن محمد ربيع أحمد), who publishes it under the Ryovx brand (the "Developer"). Contact: WhatsApp, https://wa.me/@MsgRyovx.''',
       false,
     ),
     (
@@ -354,7 +354,7 @@ All of this is stored on Your device. The Developer does not receive it.''',
     (r'''エンドユーザー使用許諾契約''', r'''バージョン 1.0。本バージョンのアプリの初回リリース日から有効です。''', true),
     (
       r'''1. 当事者と定義''',
-      r'''1.1 「開発者」とは、Ryovx の創設者・所有者であり本アプリの開発者である عبدالرحمن محمد ربيع أحمد をいいます。「Ryovx」は、本アプリおよび関連製品の名称およびブランドです。
+      r'''1.1 「開発者」とは、Ryovx の創設者・所有者であり本アプリの開発者である アブドゥルラフマン・ムハンマド・ラビー・アハメド (عبدالرحمن محمد ربيع أحمد) をいいます。「Ryovx」は、本アプリおよび関連製品の名称およびブランドです。
 1.2 「本アプリ」とは、Android 向け Ryovx Authenticator をいい、そのコード、デザイン、ロゴ、文章、翻訳およびすべてのアップデートを含みます。
 1.3 「お客様」とは、本アプリをインストールまたは使用する個人をいいます。
 1.4 「個人利用」とは、個人が自分の端末で自分のアカウントのために使用することをいい、業務用アカウントを含みます。企業その他の組織の従業員または構成員が、自らの判断で単独で本アプリを使用する場合は、個人利用者とみなします。
@@ -446,7 +446,7 @@ All of this is stored on Your device. The Developer does not receive it.''',
     (r'''プライバシーポリシー''', r'''バージョン 1.0。本バージョンのアプリの初回リリース日から有効です。''', true),
     (
       r'''1. 責任者''',
-      r'''本アプリは、Ryovx の創設者・所有者である عبدالرحمن محمد ربيع أحمد(「開発者」)が開発し、所有しています。連絡先: WhatsApp、https://wa.me/@MsgRyovx。''',
+      r'''本アプリは、Ryovx の創設者・所有者である アブドゥルラフマン・ムハンマド・ラビー・アハメド (عبدالرحمن محمد ربيع أحمد)(「開発者」)が開発し、所有しています。連絡先: WhatsApp、https://wa.me/@MsgRyovx。''',
       false,
     ),
     (
@@ -525,7 +525,7 @@ All of this is stored on Your device. The Developer does not receive it.''',
     ),
     (
       r'''1. Стороны и определения''',
-      r'''1.1 «Разработчик» означает عبدالرحمن محمد ربيع أحمد, основателя и владельца Ryovx и разработчика Приложения. «Ryovx» является названием и брендом Приложения и связанных с ним продуктов.
+      r'''1.1 «Разработчик» означает Абдуррахман Мухаммад Раби Ахмед (عبدالرحمن محمد ربيع أحمد), основателя и владельца Ryovx и разработчика Приложения. «Ryovx» является названием и брендом Приложения и связанных с ним продуктов.
 1.2 «Приложение» означает Ryovx Authenticator для Android, включая его код, дизайн, логотип, тексты, переводы и любые обновления.
 1.3 «Вы» означает физическое лицо, которое устанавливает или использует Приложение.
 1.4 «Личное использование» означает использование физическим лицом на собственном устройстве для собственных учётных записей, включая рабочие. Работник или участник организации, который по собственному решению самостоятельно использует Приложение, считается личным пользователем.
@@ -621,7 +621,7 @@ All of this is stored on Your device. The Developer does not receive it.''',
     ),
     (
       r'''1. Ответственное лицо''',
-      r'''Приложение разработано и принадлежит عبدالرحمن محمد ربيع أحمد, основателю и владельцу Ryovx («Разработчик»). Связь: WhatsApp, https://wa.me/@MsgRyovx.''',
+      r'''Приложение разработано и принадлежит Абдуррахман Мухаммад Раби Ахмед (عبدالرحمن محمد ربيع أحمد), основателю и владельцу Ryovx («Разработчик»). Связь: WhatsApp, https://wa.me/@MsgRyovx.''',
       false,
     ),
     (
@@ -696,7 +696,7 @@ All of this is stored on Your device. The Developer does not receive it.''',
     (r'''最终用户许可协议''', r'''版本 1.0。自本版本应用首次发布之日起生效。''', true),
     (
       r'''1. 当事方与定义''',
-      r'''1.1 “开发者”指 عبدالرحمن محمد ربيع أحمد,即 Ryovx 的创始人、所有者及本应用的开发者。“Ryovx”是本应用及相关产品的名称和品牌。
+      r'''1.1 “开发者”指 阿卜杜勒拉赫曼·穆罕默德·拉比·艾哈迈德 (عبدالرحمن محمد ربيع أحمد),即 Ryovx 的创始人、所有者及本应用的开发者。“Ryovx”是本应用及相关产品的名称和品牌。
 1.2 “本应用”指适用于 Android 的 Ryovx Authenticator,包括其代码、设计、标识、文字、翻译及任何更新。
 1.3 “您”指安装或使用本应用的个人。
 1.4 “个人使用”指个人在自己的设备上为自己的账户使用本应用,包括工作账户。受雇于公司或其他组织的员工或成员自行单独使用本应用的,视为个人使用者。
@@ -788,7 +788,7 @@ All of this is stored on Your device. The Developer does not receive it.''',
     (r'''隐私政策''', r'''版本 1.0。自本版本应用首次发布之日起生效。''', true),
     (
       r'''1. 责任方''',
-      r'''本应用由 Ryovx 的创始人和所有者 عبدالرحمن محمد ربيع أحمد(“开发者”)开发并拥有。联系方式:WhatsApp,https://wa.me/@MsgRyovx。''',
+      r'''本应用由 Ryovx 的创始人和所有者 阿卜杜勒拉赫曼·穆罕默德·拉比·艾哈迈德 (عبدالرحمن محمد ربيع أحمد)(“开发者”)开发并拥有。联系方式:WhatsApp,https://wa.me/@MsgRyovx。''',
       false,
     ),
     (
