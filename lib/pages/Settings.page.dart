@@ -150,7 +150,7 @@ class SettingsPage extends BasePage {
                           if (i == cur) return;
                           if (!vm.pwMode && i != 2) {
                             vm.setLock(i == 0 ? 'none' : 'device').then((r) {
-                              if (r != null) vm.say(r);
+                              if (r != null && r.isNotEmpty) vm.say(r);
                             });
                             return;
                           }
