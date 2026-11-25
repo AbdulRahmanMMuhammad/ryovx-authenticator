@@ -24,8 +24,12 @@ class Root extends StatelessWidget {
       body = Onboarding(key: const ValueKey('onboarding'), vm: vm);
     } else if (vm.consent != legalVersion) {
       body = ConsentGate(key: const ValueKey('consent'), vm: vm);
-    } else if (!vm.sessionStarted && (!vm.secure || vm.locked)) {
+    } else if (!vm.sessionStarted && !vm.statusKnown) {
+      body = const Backdrop(key: ValueKey('boot'), child: SizedBox.expand());
+    } else if (!vm.sessionStarted && vm.lockUi) {
       body = lockBody(vm);
+    } else if (!vm.sessionStarted) {
+      body = const Backdrop(key: ValueKey('boot'), child: SizedBox.expand());
     } else {
       body = KeyedSubtree(
         key: const ValueKey('home'),
@@ -44,6 +48,19 @@ class Root extends StatelessWidget {
 }
 
 Widget lockBody(Vm vm) {
+  if (vm.noLock && vm.secure && !vm.bootFailed) {
+    return const Backdrop(key: ValueKey('boot'), child: SizedBox.expand());
+  }
+  if (vm.bootFailed && vm.noLock) {
+    return Gate(
+      key: const ValueKey('bootfail'),
+      vm: vm,
+      title: vm.l.t('app'),
+      body: vm.l.t('err_vault'),
+      action: vm.l.t('retry'),
+      onTap: vm.retryBoot,
+    );
+  }
   if (!vm.secure) {
     return Gate(
       key: const ValueKey('nolock'),
@@ -78,7 +95,7 @@ void syncLockOverlay(Vm vm) {
   if (!vm.sessionStarted) return;
   final nav = vm.navKey.currentState;
   if (nav == null) return;
-  final need = vm.locked || !vm.secure;
+  final need = vm.lockUi;
   if (need && vm.lockRoute == null) {
     final r = PageRouteBuilder<void>(
       settings: const RouteSettings(name: 'LockOverlay'),
