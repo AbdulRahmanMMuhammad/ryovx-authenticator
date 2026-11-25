@@ -79,3 +79,8 @@ object B64 {
         return out.toByteArray()
     }
 }
+
+object LockPolicy {
+    fun afterWipe(prev: String): String = if (prev == "none") "none" else "device"
+    fun authFor(mode: String): Boolean = mode == "device"
+}
