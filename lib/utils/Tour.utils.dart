@@ -111,6 +111,11 @@ class Tour {
     });
   }
 
+  static void reset() {
+    active = false;
+    _started.clear();
+  }
+
   static void _end() {
     final vm = _vm;
     if (!active) return;
