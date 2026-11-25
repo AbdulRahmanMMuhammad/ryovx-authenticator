@@ -1,6 +1,6 @@
+import 'package:flutter_physics/flutter_physics.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:showcase_tutorial/showcase_tutorial.dart';
 
 import 'pages/Consent.page.dart';
 import 'pages/Home.page.dart';
@@ -8,6 +8,7 @@ import 'pages/Lock.page.dart';
 import 'pages/Onboarding.page.dart';
 import 'utils/Glass.utils.dart';
 import 'utils/Legal.utils.dart';
+import 'utils/Tour.utils.dart';
 import 'utils/Vm.utils.dart';
 
 class Root extends StatelessWidget {
@@ -23,45 +24,80 @@ class Root extends StatelessWidget {
       body = Onboarding(key: const ValueKey('onboarding'), vm: vm);
     } else if (vm.consent != legalVersion) {
       body = ConsentGate(key: const ValueKey('consent'), vm: vm);
-    } else if (!vm.secure) {
-      body = Gate(
-        key: const ValueKey('nolock'),
-        vm: vm,
-        title: vm.l.t('nolock_title'),
-        body: vm.l.t('nolock_body'),
-        action: vm.l.t('retry'),
-        onTap: vm.unlock,
-        extra: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GButton(vm.l.t('nolock_go'), vm.chooseNone, primary: false),
-            const SizedBox(height: 10),
-            EraseButton(vm: vm),
-          ],
-        ),
-      );
-    } else if (vm.locked) {
-      body = vm.pwMode
-          ? PwGate(key: const ValueKey('pwlock'), vm: vm)
-          : Gate(
-              key: const ValueKey('locked'),
-              vm: vm,
-              title: vm.l.t('lock_title'),
-              body: vm.l.t('lock_body'),
-              action: vm.l.t('unlock'),
-              onTap: vm.unlock,
-            );
+    } else if (!vm.sessionStarted && (!vm.secure || vm.locked)) {
+      body = lockBody(vm);
     } else {
-      body = ShowCaseWidget(
+      body = KeyedSubtree(
         key: const ValueKey('home'),
-        enableAutoScroll: true,
-        builder: Builder(builder: (_) => Home(vm: vm)),
+        child: Tour.scope(0, (_) => Home(vm: vm)),
       );
     }
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 380),
-      switchInCurve: Curves.easeOutCubic,
+    return ASwitcher(
+      duration: const Duration(milliseconds: 420),
+      physics: Spring.withDamping(
+        dampingFraction: 1,
+        duration: const Duration(milliseconds: 420),
+      ),
       child: body,
     );
+  }
+}
+
+Widget lockBody(Vm vm) {
+  if (!vm.secure) {
+    return Gate(
+      key: const ValueKey('nolock'),
+      vm: vm,
+      title: vm.l.t('nolock_title'),
+      body: vm.l.t('nolock_body'),
+      action: vm.l.t('retry'),
+      onTap: vm.unlock,
+      extra: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GButton(vm.l.t('nolock_go'), vm.chooseNone, primary: false),
+          const SizedBox(height: 10),
+          EraseButton(vm: vm),
+        ],
+      ),
+    );
+  }
+  return vm.pwMode
+      ? PwGate(key: const ValueKey('pwlock'), vm: vm)
+      : Gate(
+          key: const ValueKey('locked'),
+          vm: vm,
+          title: vm.l.t('lock_title'),
+          body: vm.l.t('lock_body'),
+          action: vm.l.t('unlock'),
+          onTap: vm.unlock,
+        );
+}
+
+void syncLockOverlay(Vm vm) {
+  if (!vm.sessionStarted) return;
+  final nav = vm.navKey.currentState;
+  if (nav == null) return;
+  final need = vm.locked || !vm.secure;
+  if (need && vm.lockRoute == null) {
+    final r = PageRouteBuilder<void>(
+      settings: const RouteSettings(name: 'LockOverlay'),
+      opaque: true,
+      transitionDuration: Duration.zero,
+      reverseTransitionDuration: Duration.zero,
+      pageBuilder: (_, __, ___) => PopScope(
+        canPop: false,
+        child: ListenableBuilder(
+          listenable: vm,
+          builder: (_, __) => lockBody(vm),
+        ),
+      ),
+    );
+    vm.lockRoute = r;
+    nav.push(r);
+  } else if (!need && vm.lockRoute != null) {
+    final r = vm.lockRoute!;
+    vm.lockRoute = null;
+    nav.removeRoute(r);
   }
 }
