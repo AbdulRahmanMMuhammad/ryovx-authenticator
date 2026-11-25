@@ -6,8 +6,12 @@ import 'package:flutter/material.dart';
 import 'Glass.utils.dart';
 import 'Vm.utils.dart';
 
-Future<String?> askAppPw(BuildContext context, Vm vm) async {
-  if (!vm.pwMode || vm.reauth != 'on') return '';
+Future<String?> askAppPw(
+  BuildContext context,
+  Vm vm, {
+  bool force = false,
+}) async {
+  if (!vm.pwMode || (!force && vm.reauth != 'on')) return '';
   final c = TextEditingController();
   final r = await showDialog<String>(
     context: context,
@@ -30,8 +34,12 @@ Future<String?> askAppPw(BuildContext context, Vm vm) async {
   return r;
 }
 
-void push(BuildContext context, Widget w) =>
-    Navigator.of(context).push(CupertinoPageRoute(builder: (_) => w));
+void push(BuildContext context, Widget w) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    settings: RouteSettings(name: w.runtimeType.toString()),
+    builder: (_) => w,
+  ),
+);
 const kRed = Color(0xFFFF453A);
 Widget errBox(String? e) => e == null
     ? const SizedBox.shrink()
