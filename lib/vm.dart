@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
@@ -35,6 +36,7 @@ class Item {
   ]);
   String get title => prettyService(issuer.isEmpty ? name : issuer);
   String get subtitle => issuer.isEmpty ? '' : name;
+  String get display => issuer.isEmpty ? title : '$title ($name)';
 }
 
 class CodeInfo {
@@ -127,10 +129,91 @@ class Vm extends ChangeNotifier {
       if (_matches(i) && (openSvc.isEmpty || i.title == openSvc)) i,
   ];
 
+  Map<String, Map<String, String>> svc = {};
+  String legacySvc = '';
+  static String svcKey(String s) => s.trim().toLowerCase();
+
+  void _loadSvc(String raw) {
+    final out = <String, Map<String, String>>{};
+    try {
+      final d = jsonDecode(raw.isEmpty ? '{}' : raw);
+      if (d is Map) {
+        for (final e in d.entries) {
+          final v = e.value;
+          if (v is Map && (v['n'] as String?)?.isNotEmpty == true) {
+            out[e.key as String] = {
+              'n': v['n'] as String,
+              'd': (v['d'] as String?) ?? '',
+              'l': (v['l'] as String?) ?? '',
+            };
+          }
+        }
+      }
+    } catch (_) {}
+    svc = out;
+  }
+
+  Future<bool> saveService(String name, String desc, String logo) async {
+    final n = prettyService(name.trim());
+    final m = Map<String, Map<String, String>>.from(svc);
+    m[svcKey(n)] = {'n': n, 'd': desc.trim(), 'l': logo};
+    final r = await _c.invokeMethod('setServices', {'svc': jsonEncode(m)});
+    if (r is Map && r['ok'] == true) {
+      svc = m;
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> loadServices() async {
+    final r = await _c.invokeMethod('getServices');
+    if (r is! Map || r['ok'] != true) return;
+    _loadSvc((r['svc'] as String?) ?? '');
+    if (legacySvc.isNotEmpty) {
+      final old = legacySvc;
+      final cur = Map<String, Map<String, String>>.from(svc);
+      final before = cur.length;
+      final prev = svc;
+      svc = {};
+      _loadSvc(old);
+      final legacy = svc;
+      svc = prev;
+      for (final e in legacy.entries) {
+        cur.putIfAbsent(e.key, () => e.value);
+      }
+      var ok = true;
+      if (cur.length != before) {
+        final w = await _c.invokeMethod('setServices', {
+          'svc': jsonEncode(cur),
+        });
+        ok = w is Map && w['ok'] == true;
+      }
+      if (ok) {
+        await _c.invokeMethod('setPref', {'key': 'svc', 'value': ''});
+        legacySvc = '';
+        final r2 = await _c.invokeMethod('getServices');
+        if (r2 is Map) _loadSvc((r2['svc'] as String?) ?? '');
+      }
+    }
+  }
+
+  Future<String?> pickLogo() async {
+    final r = await _c.invokeMethod('pickLogo');
+    if (r is Map && r['ok'] == true) return r['png'] as String;
+    return null;
+  }
+
   Map<String, List<Item>> get serviceGroups {
     final m = <String, List<Item>>{};
     for (final i in items) {
       if (_matches(i)) m.putIfAbsent(i.title, () => []).add(i);
+    }
+    if (query.trim().isEmpty && filter.isEmpty) {
+      for (final s in svc.values) {
+        final has = m.keys.any((k) => svcKey(k) == svcKey(s['n']!));
+        if (!has) m[s['n']!] = [];
+      }
     }
     final keys = m.keys.toList()
       ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
@@ -238,6 +321,7 @@ class Vm extends ChangeNotifier {
     onboarded = (p['onboarded'] as String?) ?? 'no';
     consent = (p['consent'] as String?) ?? 'no';
     view = (p['view'] as String?) ?? 'list';
+    legacySvc = (p['svc'] as String?) ?? '';
     customTags = ((p['tags'] as String?) ?? '')
         .split('\n')
         .where((e) => e.isNotEmpty)
@@ -329,11 +413,14 @@ class Vm extends ChangeNotifier {
           List<String>.from((e['tags'] as List?) ?? const []),
         ),
     ];
+    await loadServices();
     selected.removeWhere((id) => !items.any((i) => i.id == id));
     if (filter.startsWith('t:') &&
         !items.any((i) => i.tags.contains(filter.substring(2))))
       filter = '';
-    if (openSvc.isNotEmpty && !items.any((i) => i.title == openSvc))
+    if (openSvc.isNotEmpty &&
+        !items.any((i) => i.title == openSvc) &&
+        !svc.containsKey(svcKey(openSvc)))
       openSvc = '';
     if (filter.startsWith('s:')) filter = '';
     await tick();
