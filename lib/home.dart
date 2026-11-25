@@ -229,7 +229,7 @@ class _HomeState extends State<Home> {
           ),
           Expanded(
             child: Text(
-              '${vm.selected.length} ${l.t('selected')}',
+              l.n('selected_n', vm.selected.length),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
           ),
@@ -262,41 +262,33 @@ class _HomeState extends State<Home> {
     }
     return Row(
       children: [
-        const SizedBox(width: 54),
         Expanded(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Glass(
-                radius: 24,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: SizedBox(
-                  height: 48,
-                  child: Row(
-                    children: [
-                      Icon(
-                        CupertinoIcons.search,
-                        size: 20,
-                        color: Theme.of(context).hintColor,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: search,
-                          onChanged: vm.setQuery,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 17),
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            hintText: l.t('search'),
-                            isCollapsed: true,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 30),
-                    ],
+          child: Glass(
+            radius: 24,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: SizedBox(
+              height: 48,
+              child: Row(
+                children: [
+                  Icon(
+                    CupertinoIcons.search,
+                    size: 20,
+                    color: Theme.of(context).hintColor,
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: search,
+                      onChanged: vm.setQuery,
+                      style: const TextStyle(fontSize: 17),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        hintText: l.t('search'),
+                        isCollapsed: true,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -557,7 +549,7 @@ class AccountCard extends StatelessWidget {
       container: true,
       selected: sel,
       label: '${item.title}. $sub. $spoken',
-      value: hotp ? null : '${ci?.left ?? 0} ${vm.l.t('seconds')}',
+      value: hotp ? null : vm.l.n('seconds_n', ci?.left ?? 0),
       onTapHint: selecting ? null : vm.l.t('copied'),
       child: Press(
         onTap: selecting
@@ -587,6 +579,11 @@ class AccountCard extends StatelessWidget {
                       color: sel ? accentFg : Theme.of(context).hintColor,
                       size: 26,
                     ),
+                  ),
+                if (vm.icons == 'on')
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 14),
+                    child: ServiceMark(item.title),
                   ),
                 Expanded(
                   child: Column(
@@ -631,17 +628,23 @@ class AccountCard extends StatelessWidget {
                                 child: c,
                               ),
                             ),
-                            child: Text(
-                              _group(code),
-                              key: ValueKey(code),
-                              style: TextStyle(
-                                fontSize: 36,
-                                fontWeight: FontWeight.w700,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                                letterSpacing: 1.5,
-                                color: low ? const Color(0xFFFF453A) : accentFg,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                _group(code),
+                                key: ValueKey(code),
+                                style: TextStyle(
+                                  fontSize: 36,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  letterSpacing: 1.5,
+                                  color: low
+                                      ? const Color(0xFFFF453A)
+                                      : accentFg,
+                                ),
                               ),
                             ),
                           ),
@@ -988,6 +991,41 @@ class _TagSheetState extends State<TagSheet> {
                 }),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ServiceMark extends StatelessWidget {
+  final String name;
+  const ServiceMark(this.name, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = name.trim();
+    final c = t.isEmpty
+        ? '?'
+        : String.fromCharCode(t.runes.first).toUpperCase();
+    final hue = (t.runes.fold<int>(7, (a, b) => (a * 31 + b) & 0xFFFF) % 360)
+        .toDouble();
+    final col = HSLColor.fromAHSL(1, hue, .45, .38).toColor();
+    return ExcludeSemantics(
+      child: Container(
+        width: 42,
+        height: 42,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(13),
+          color: col,
+        ),
+        child: Text(
+          c,
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
           ),
         ),
       ),
