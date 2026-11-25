@@ -64,7 +64,7 @@ class Gate extends StatelessWidget {
                     child: Text(
                       title,
                       style: const TextStyle(
-                        fontSize: 34,
+                        fontSize: 30,
                         fontWeight: FontWeight.w700,
                       ),
                       textAlign: TextAlign.center,
