@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'Glass.utils.dart';
+
 const kSplashSpeed = 1.0;
 
 class SplashMotion {
@@ -72,8 +74,12 @@ class SplashMotion {
   }
 }
 
-Color _rgb(List c) =>
-    Color.fromARGB(255, (c[0] as num).toInt(), (c[1] as num).toInt(), (c[2] as num).toInt());
+Color _rgb(List c) => Color.fromARGB(
+  255,
+  (c[0] as num).toInt(),
+  (c[1] as num).toInt(),
+  (c[2] as num).toInt(),
+);
 
 class SplashData {
   final Size size;
@@ -202,8 +208,15 @@ class SplashPainter extends CustomPainter {
   final SplashData data;
   final double t;
   final bool final_;
+  final Color bg, ink;
 
-  SplashPainter(this.data, this.t, {this.final_ = false});
+  SplashPainter(
+    this.data,
+    this.t, {
+    this.final_ = false,
+    this.bg = const Color(0xFF000000),
+    this.ink = Colors.white,
+  });
 
   static double _spring(double tau, double z, double w) =>
       math.exp(-z * w * tau) * math.cos(w * math.sqrt(1 - z * z) * tau);
@@ -287,8 +300,8 @@ class SplashPainter extends CustomPainter {
       shaft.lineTo(p.dx, p.dy);
     }
     for (final (w, c) in [
-      (_bl('shaft', 0) * bs, data.bg),
-      (_bl('shaft', 1) * bs, Colors.white),
+      (_bl('shaft', 0) * bs, bg),
+      (_bl('shaft', 1) * bs, ink),
     ]) {
       canvas.drawPath(
         shaft,
@@ -305,19 +318,19 @@ class SplashPainter extends CustomPainter {
     canvas.drawPath(
       tp,
       Paint()
-        ..color = data.bg
+        ..color = bg
         ..style = PaintingStyle.stroke
         ..strokeWidth = 7 * bs
         ..strokeJoin = StrokeJoin.round,
     );
-    canvas.drawPath(tp, Paint()..color = data.bg);
+    canvas.drawPath(tp, Paint()..color = bg);
     final c = Offset(
       (tri[0].dx + tri[1].dx + tri[2].dx) / 3,
       (tri[0].dy + tri[1].dy + tri[2].dy) / 3,
     );
     canvas.drawPath(
       Path()..addPolygon([for (final p in tri) c + (p - c) * .8], true),
-      Paint()..color = Colors.white,
+      Paint()..color = ink,
     );
   }
 
@@ -346,7 +359,7 @@ class SplashPainter extends CustomPainter {
           );
     }
     final ci = t >= star0 ? _easeOut((t - star0) / 0.3) : 0.0;
-    final col = Color.lerp(Colors.white, data.turq, ci)!;
+    final col = Color.lerp(ink, data.turq, ci)!;
     final r = radius * scale, sw = stroke * scale;
     final aEnd = start + sweep * grow;
     if (grow <= 0.01) return;
@@ -400,10 +413,7 @@ class SplashPainter extends CustomPainter {
           ? math.max(0.0, 1 - math.exp(-6 * x) * math.cos(14 * x))
           : 1.0;
       canvas.drawPath(
-        _star(
-          Offset(cx + (s - (cnt - 1) / 2) * gap, cy + 3),
-          sr * k,
-        ),
+        _star(Offset(cx + (s - (cnt - 1) / 2) * gap, cy + 3), sr * k),
         Paint()..color = col,
       );
     }
@@ -423,7 +433,8 @@ class SplashPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(SplashPainter old) => old.t != t || old.final_ != final_;
+  bool shouldRepaint(SplashPainter old) =>
+      old.t != t || old.final_ != final_ || old.bg != bg;
 }
 
 class RyovxSplash extends StatefulWidget {
@@ -445,8 +456,9 @@ class RyovxSplash extends StatefulWidget {
 }
 
 class _RyovxSplashState extends State<RyovxSplash>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _c;
+  late final AnimationController _f;
 
   @override
   void initState() {
@@ -456,42 +468,72 @@ class _RyovxSplashState extends State<RyovxSplash>
       vsync: this,
       duration: Duration(milliseconds: (total * 1000).round()),
     );
+    _f = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+      value: 1,
+    );
     if (widget.animate) {
-      _c.forward().whenComplete(() {
-        if (mounted) widget.onDone();
-      });
+      _c.forward().whenComplete(_finish);
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        Future.delayed(const Duration(milliseconds: 600), () {
-          if (mounted) widget.onDone();
-        });
+        Future.delayed(const Duration(milliseconds: 600), _finish);
       });
     }
+  }
+
+  void _finish() {
+    if (!mounted) return;
+    _f.reverse().whenComplete(() {
+      if (mounted) widget.onDone();
+    });
   }
 
   @override
   void dispose() {
     _c.dispose();
+    _f.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final still = !widget.animate || MediaQuery.disableAnimationsOf(context);
-    return ColoredBox(
-      color: widget.data.bg,
-      child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (_, _) => CustomPaint(
-            size: Size.infinite,
-            painter: SplashPainter(
-              widget.data,
-              _c.value * widget.data.end,
-              final_: still,
-            ),
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final bg = dark ? const Color(0xFF000000) : const Color(0xFFF1F8F8);
+    final ink = dark ? Colors.white : const Color(0xFF087A80);
+    Widget paint = RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (_, _) => CustomPaint(
+          size: Size.infinite,
+          painter: SplashPainter(
+            widget.data,
+            _c.value * widget.data.end,
+            final_: still,
+            bg: bg,
+            ink: ink,
           ),
         ),
+      ),
+    );
+    if (!dark) {
+      paint = ColorFiltered(
+        colorFilter: const ColorFilter.mode(
+          Color(0xFF087A80),
+          BlendMode.srcATop,
+        ),
+        child: paint,
+      );
+    }
+    return FadeTransition(
+      opacity: CurvedAnimation(parent: _f, curve: Curves.easeInOut),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const Backdrop(child: SizedBox.expand()),
+          paint,
+        ],
       ),
     );
   }
