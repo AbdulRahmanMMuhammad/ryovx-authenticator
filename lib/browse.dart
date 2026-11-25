@@ -38,41 +38,6 @@ class ViewBar extends StatelessWidget {
     ),
   );
 
-  Widget scopeChip(BuildContext c, String label, String v) {
-    final on = vm.scope == v;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(end: 6),
-      child: Semantics(
-        button: true,
-        selected: on,
-        child: Press(
-          onTap: () => vm.setScope(v),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: on
-                    ? accent
-                    : Theme.of(c).hintColor.withValues(alpha: .35),
-              ),
-              color: on ? accent.withValues(alpha: .15) : Colors.transparent,
-            ),
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: on ? accentFg : Theme.of(c).hintColor,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l = vm.l;
@@ -108,15 +73,6 @@ class ViewBar extends StatelessWidget {
               ),
             ],
           ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          runSpacing: 6,
-          children: [
-            scopeChip(context, l.t('sc_both'), 'both'),
-            scopeChip(context, l.t('sc_acc'), 'account'),
-            scopeChip(context, l.t('sc_svc'), 'service'),
-          ],
         ),
       ],
     );
@@ -347,7 +303,7 @@ class _TagManagerState extends State<TagManager> {
                             leading: Icon(CupertinoIcons.tag, color: accentFg),
                             title: Text(vm.tagLabel(t)),
                             subtitle: Text(
-                              '${vm.items.where((i) => i.tags.contains(t)).length}  ·  ${l.t('accounts_n')}',
+                              '${l.n('accounts_n', vm.items.where((i) => i.tags.contains(t)).length)}',
                             ),
                             trailing: IconButton(
                               tooltip: l.t('tag_del'),
@@ -412,7 +368,7 @@ class ServiceTile extends StatelessWidget {
         : String.fromCharCode(name.runes.first).toUpperCase();
     return Semantics(
       button: true,
-      label: '$name. $count ${vm.l.t('accounts_n')}',
+      label: '$name. ${vm.l.n('accounts_n', count)}',
       child: Press(
         onTap: () => vm.openService(name),
         child: Glass(
@@ -444,7 +400,7 @@ class ServiceTile extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Text(
-                '$count  ·  ${vm.l.t('accounts_n')}',
+                vm.l.n('accounts_n', count),
                 style: TextStyle(
                   fontSize: 13,
                   color: Theme.of(context).hintColor,
