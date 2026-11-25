@@ -1,0 +1,485 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
+
+import '../pages/Home.page.dart';
+import '../pages/Transfer.page.dart';
+import 'Glass.utils.dart';
+import 'Service.utils.dart';
+import 'Shared.utils.dart';
+import 'Vm.utils.dart';
+
+class AccountCard extends StatelessWidget {
+  final Vm vm;
+  final Item item;
+  final void Function(String id) onDelete;
+  const AccountCard({
+    super.key,
+    required this.vm,
+    required this.item,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final ci = vm.codes[item.id];
+    final code = ci?.code ?? '';
+    final hotp = item.type == 'hotp';
+    final low = !hotp && (ci?.left ?? 99) <= 5;
+    final spoken = code.split('').join(' ');
+    final sub = item.subtitle;
+    final sel = vm.selected.contains(item.id);
+    final selecting = vm.selecting;
+    return Semantics(
+      container: true,
+      selected: sel,
+      label: '${item.display}. $spoken',
+      value: hotp ? null : vm.l.n('seconds_n', ci?.left ?? 0),
+      onTapHint: selecting ? null : vm.l.t('copied'),
+      child: Press(
+        onTap: selecting
+            ? () => vm.toggle(item.id)
+            : (code.isEmpty ? null : () => vm.copy(code)),
+        onLong: () => selecting ? vm.toggle(item.id) : vm.toggle(item.id),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(
+              color: sel ? accent : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: Glass(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 8, 16),
+            child: Row(
+              children: [
+                if (selecting)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 12),
+                    child: Icon(
+                      sel
+                          ? CupertinoIcons.checkmark_circle_fill
+                          : CupertinoIcons.circle,
+                      color: sel ? accentFg : Theme.of(context).hintColor,
+                      size: 26,
+                    ),
+                  ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ExcludeSemantics(
+                        child: Text.rich(
+                          TextSpan(
+                            text: item.title,
+                            children: [
+                              if (sub.isNotEmpty)
+                                TextSpan(
+                                  text: '\n($sub)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w400,
+                                    color: Theme.of(context).hintColor,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      ExcludeSemantics(
+                        child: Directionality(
+                          textDirection: TextDirection.ltr,
+                          child: AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 320),
+                            transitionBuilder: (c, a) => FadeTransition(
+                              opacity: a,
+                              child: SlideTransition(
+                                position: Tween(
+                                  begin: const Offset(0, .25),
+                                  end: Offset.zero,
+                                ).animate(a),
+                                child: c,
+                              ),
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                groupOf(code),
+                                key: ValueKey(code),
+                                style: TextStyle(
+                                  fontSize: 36,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  letterSpacing: 1.5,
+                                  color: low
+                                      ? const Color(0xFFFF453A)
+                                      : accentFg,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (item.tags.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              for (final t in item.tags)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    color: accent.withValues(alpha: .15),
+                                  ),
+                                  child: Text(
+                                    vm.tagLabel(t),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: accentFg,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (hotp)
+                  Semantics(
+                    button: true,
+                    label: vm.l.t('next_code'),
+                    child: Press(
+                      onTap: () => vm.hotpNext(item.id),
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(
+                          CupertinoIcons.arrow_clockwise_circle_fill,
+                          color: accentFg,
+                          size: 34,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  ExcludeSemantics(
+                    child: Ring(
+                      fraction: ci == null || ci.period == 0
+                          ? 0
+                          : ci.left / ci.period,
+                      low: low,
+                      child: Text(
+                        '${ci?.left ?? 0}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: low ? const Color(0xFFFF453A) : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                if (!selecting)
+                  Semantics(
+                    button: true,
+                    label: vm.l.t('menu'),
+                    child: Press(
+                      onTap: () => _sheet(context),
+                      child: SizedBox(
+                        width: 40,
+                        height: 48,
+                        child: Icon(
+                          CupertinoIcons.ellipsis,
+                          color: Theme.of(context).hintColor,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox(width: 8),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _sheet(BuildContext context) =>
+      showAccountSheet(context, vm, item, onDelete);
+}
+
+void showAccountSheet(
+  BuildContext context,
+  Vm vm,
+  Item item,
+  void Function(String id) onDelete,
+) {
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (_) => DetailSheet(vm: vm, item: item, onDelete: onDelete),
+  );
+}
+
+class DetailSheet extends StatefulWidget {
+  final Vm vm;
+  final Item item;
+  final void Function(String id) onDelete;
+  const DetailSheet({
+    super.key,
+    required this.vm,
+    required this.item,
+    required this.onDelete,
+  });
+
+  @override
+  State<DetailSheet> createState() => _DetailSheetState();
+}
+
+class _DetailSheetState extends State<DetailSheet> {
+  String? secret;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = widget.vm;
+    final l = vm.l;
+    final nav = Navigator.of(context);
+    final host = vm.navKey.currentContext ?? context;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        14,
+        0,
+        14,
+        14 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Glass(
+        radius: 34,
+        padding: const EdgeInsets.all(22),
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.item.title,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (widget.item.subtitle.isNotEmpty)
+                Text(
+                  widget.item.subtitle,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: Theme.of(context).hintColor,
+                  ),
+                ),
+              const SizedBox(height: 18),
+              if (secret != null) ...[
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: SelectableText(
+                    secret!,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+              ],
+              if (secret == null)
+                GButton(l.t('reveal'), () async {
+                  final pw = await askAppPw(context, vm);
+                  if (pw == null) return;
+                  final r = await vm.reveal(widget.item.id, appPw: pw);
+                  if (r['ok'] == true && mounted) {
+                    setState(() => secret = r['secret'] as String);
+                  } else if (r['err'] == 'badpw') {
+                    vm.say(l.t('pw_bad'));
+                  }
+                }, primary: false),
+              const SizedBox(height: 10),
+              GButton(l.page('service').t('svc_open'), () {
+                nav.pop();
+                showServiceSettings(host, vm, widget.item.title);
+              }, primary: false),
+              const SizedBox(height: 10),
+              GButton(l.t('tags'), () {
+                nav.pop();
+                showTags(host, vm, [widget.item.id], current: widget.item.tags);
+              }, primary: false),
+              const SizedBox(height: 10),
+              GButton(l.t('tr_export'), () {
+                nav.pop();
+                push(host, TransferPage(vm: vm, ids: [widget.item.id]));
+              }, primary: false),
+              const SizedBox(height: 10),
+              GButton(
+                l.t('delete'),
+                () {
+                  nav.pop();
+                  widget.onDelete(widget.item.id);
+                },
+                primary: false,
+                danger: true,
+              ),
+              const SizedBox(height: 10),
+              GButton(
+                l.t('close'),
+                () => Navigator.of(context).pop(),
+                primary: false,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> showTags(
+  BuildContext context,
+  Vm vm,
+  List<String> ids, {
+  List<String>? current,
+}) {
+  return showModalBottomSheet(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (_) => TagSheet(vm: vm, ids: ids, current: current),
+  );
+}
+
+class TagSheet extends StatefulWidget {
+  final Vm vm;
+  final List<String> ids;
+  final List<String>? current;
+  const TagSheet({
+    super.key,
+    required this.vm,
+    required this.ids,
+    this.current,
+  });
+
+  @override
+  State<TagSheet> createState() => _TagSheetState();
+}
+
+class _TagSheetState extends State<TagSheet> {
+  late final Set<String> on = {...?widget.current};
+  final field = TextEditingController();
+
+  @override
+  void dispose() {
+    field.dispose();
+    super.dispose();
+  }
+
+  Future<void> addNew() async {
+    final t = field.text.trim();
+    if (t.isEmpty || t.length > 24) return;
+    final vm = widget.vm;
+    if (!vm.allTags.contains(t)) await vm.saveCustomTags([...vm.customTags, t]);
+    field.clear();
+    setState(() => on.add(t));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = widget.vm;
+    final l = vm.l;
+    final single = widget.ids.length == 1;
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          14,
+          0,
+          14,
+          14 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Glass(
+          radius: 34,
+          padding: const EdgeInsets.all(22),
+          child: Material(
+            color: Colors.transparent,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l.t('tags'),
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final t in vm.allTags)
+                      FilterChip(
+                        label: Text(vm.tagLabel(t)),
+                        selected: on.contains(t),
+                        onSelected: (v) =>
+                            setState(() => v ? on.add(t) : on.remove(t)),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(child: GField(l.t('tag_new'), field)),
+                    const SizedBox(width: 10),
+                    SizedBox(
+                      width: 90,
+                      child: GButton(l.t('tag_add'), addNew, primary: false),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                GButton(l.t('tag_apply'), () async {
+                  final nav = Navigator.of(context);
+                  final e = await vm.setTags(
+                    widget.ids,
+                    on.toList(),
+                    single ? 'set' : 'add',
+                  );
+                  if (e != null) vm.say(e);
+                  nav.pop();
+                }),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
