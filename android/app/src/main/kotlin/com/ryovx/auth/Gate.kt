@@ -34,7 +34,7 @@ class Gate(private val ctx: Context) {
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .setKeySize(256)
                 .setUserAuthenticationRequired(true)
-                .setInvalidatedByBiometricEnrollment(true)
+                .setInvalidatedByBiometricEnrollment(false)
             if (legacy) {
                 @Suppress("DEPRECATION")
                 b.setUserAuthenticationValidityDurationSeconds(LEGACY_WINDOW_SECONDS)
@@ -84,6 +84,7 @@ class Gate(private val ctx: Context) {
     }
 
     fun prompt(title: String, strong: Boolean, onResult: (Boolean) -> Unit) {
+        lastError = null
         if (legacy) { legacyPrompt(title, strong, onResult); return }
         modernPrompt(title, strong, onResult)
     }
@@ -93,18 +94,20 @@ class Gate(private val ctx: Context) {
         val cb = object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
                 val ok = if (strong) {
-                    try { result.cryptoObject?.cipher?.doFinal(ByteArray(1)) != null } catch (e: Exception) { false }
+                    val c = result.cryptoObject?.cipher
+                    if (c == null) { lastError = "gate:nocrypto"; false }
+                    else try { c.doFinal(ByteArray(1)) != null } catch (e: Exception) { lastError = "gate:" + e.javaClass.simpleName; false }
                 } else true
                 onResult(ok)
             }
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { lastError = "$errorCode: $errString"; onResult(false) }
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { lastError = if (errorCode == 5 || errorCode == 10 || errorCode == 13) "canceled" else "auth:$errorCode"; onResult(false) }
         }
         try {
             val p = BiometricPrompt.Builder(ctx).setTitle(title).setAllowedAuthenticators(auth).build()
             val exec = ctx.mainExecutor
             if (strong) p.authenticate(BiometricPrompt.CryptoObject(gateCipher()), CancellationSignal(), exec, cb)
             else p.authenticate(CancellationSignal(), exec, cb)
-        } catch (e: Exception) { lastError = e.javaClass.simpleName + ": " + (e.message ?: ""); onResult(false) }
+        } catch (e: Exception) { lastError = "auth:" + e.javaClass.simpleName; onResult(false) }
     }
 
     companion object {
