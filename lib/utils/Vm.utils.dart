@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../localization/l10n.dart';
+import 'Tour.utils.dart';
 
 String prettyService(String raw) {
   var v = raw.trim();
@@ -115,6 +116,24 @@ class Vm extends ChangeNotifier {
       : ThemeMode.system;
   bool get pwMode => lockMode == 'password';
   bool get noLock => lockMode == 'none';
+  bool get lockUi => !secure || (!noLock && locked) || (noLock && bootFailed);
+  bool statusKnown = false, tourOnboard = false, tourAfterTransfer = false;
+
+  void _afterSession() {
+    if (!tourOnboard) return;
+    tourOnboard = false;
+    if (openTransfer) {
+      tourAfterTransfer = true;
+    } else {
+      requestTour();
+    }
+  }
+
+  void transferClosed() {
+    if (!tourAfterTransfer) return;
+    tourAfterTransfer = false;
+    if (sessionStarted && !locked) requestTour();
+  }
 
   Future<void> chooseNone() async {
     if (await _c.invokeMethod('chooseNone') == true) {
@@ -419,7 +438,21 @@ class Vm extends ChangeNotifier {
 
   void _lockLocal() {
     locked = true;
+    if (noLock) {
+      _timer?.cancel();
+      if (_opening) {
+        _again = true;
+      } else if (onboarded == 'yes' &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unlock();
+      }
+      return;
+    }
     _iconsChecked = false;
+    if (tourDemo) view = _realView;
+    Tour.reset();
+    tourAfterTransfer = false;
+    tourPending = false;
     tourDemo = false;
     _realItems = const [];
     items = [];
@@ -491,6 +524,7 @@ class Vm extends ChangeNotifier {
       await refresh();
       _timer?.cancel();
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+      _afterSession();
       notifyListeners();
       return null;
     }
@@ -500,12 +534,56 @@ class Vm extends ChangeNotifier {
         : l.t('pw_bad');
   }
 
+  bool _opening = false, _again = false, bootFailed = false;
+
   Future<void> unlock() async {
+    if (_opening) {
+      _again = true;
+      return;
+    }
+    _opening = true;
+    try {
+      var n = 0;
+      do {
+        _again = false;
+        await _unlockOnce();
+      } while (_again && ++n < 3);
+      if (_again) {
+        _again = false;
+        if (noLock) {
+          bootFailed = true;
+          notifyListeners();
+        }
+      }
+    } finally {
+      _opening = false;
+    }
+  }
+
+  Future<void> retryBoot() async {
+    bootFailed = false;
+    notifyListeners();
+    await unlock();
+  }
+
+  Future<void> _unlockOnce() async {
     if (prompting) return;
+    try {
+      await _unlockBody();
+    } catch (_) {
+      prompting = false;
+      statusKnown = true;
+      if (noLock) bootFailed = true;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _unlockBody() async {
     final st = Map<String, dynamic>.from(await _c.invokeMethod('status'));
     secure = st['secure'] == true;
     lockMode = (st['mode'] as String?) ?? lockMode;
     waitSeconds = (st['wait'] as num?)?.toInt() ?? 0;
+    statusKnown = true;
     if (pwMode) {
       locked = true;
       notifyListeners();
@@ -522,14 +600,19 @@ class Vm extends ChangeNotifier {
     );
     prompting = false;
     if (r['ok'] == true) {
+      bootFailed = false;
       vaultError = r['vaultError'] == true;
       locked = false;
       sessionStarted = true;
       await refresh();
       _timer?.cancel();
       _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
-    } else if (r['err'] != null && r['err'] != 'nolock') {
-      message = r['err'] as String;
+      _afterSession();
+    } else {
+      if (noLock) bootFailed = true;
+      if (!noLock && r['err'] != null && r['err'] != 'nolock') {
+        message = r['err'] as String;
+      }
     }
     notifyListeners();
   }
@@ -717,7 +800,19 @@ class Vm extends ChangeNotifier {
     }),
   );
 
+  bool lockBusy = false;
+
   Future<String?> setLock(String mode, {String? newPw, String? appPw}) async {
+    if (lockBusy) return '';
+    lockBusy = true;
+    try {
+      return await _setLock(mode, newPw: newPw, appPw: appPw);
+    } finally {
+      lockBusy = false;
+    }
+  }
+
+  Future<String?> _setLock(String mode, {String? newPw, String? appPw}) async {
     final r = Map<String, dynamic>.from(
       await _c.invokeMethod('setLock', {
         'mode': mode,
@@ -743,6 +838,16 @@ class Vm extends ChangeNotifier {
   }
 
   Future<String?> changePw(String old, String next) async {
+    if (lockBusy) return '';
+    lockBusy = true;
+    try {
+      return await _changePw(old, next);
+    } finally {
+      lockBusy = false;
+    }
+  }
+
+  Future<String?> _changePw(String old, String next) async {
     final r = Map<String, dynamic>.from(
       await _c.invokeMethod('changePw', {
         'newPw': next,
@@ -825,7 +930,7 @@ class Vm extends ChangeNotifier {
       }),
     );
     if (r['ok'] != true) return reauthErr(r['err']);
-    lockMode = 'device';
+    lockMode = (r['mode'] as String?) ?? 'device';
     vaultError = false;
     items = [];
     codes = {};
@@ -835,7 +940,8 @@ class Vm extends ChangeNotifier {
   }
 
   Future<void> resetVault() async {
-    await _c.invokeMethod('resetVault');
+    final r = await _c.invokeMethod('resetVault');
+    if (r is Map && r['mode'] is String) lockMode = r['mode'] as String;
     vaultError = false;
     confirmReset = false;
     await refresh();
