@@ -1,3 +1,4 @@
+import 'package:flutter_physics/flutter_physics.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -103,6 +104,11 @@ class Glass extends StatelessWidget {
   }
 }
 
+final _pressSpring = Spring.withBounce(
+  duration: const Duration(milliseconds: 380),
+  bounce: 0.3,
+);
+
 class Press extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -130,10 +136,9 @@ class _PressState extends State<Press> {
               widget.onTap!();
             },
       onLongPress: widget.onLong,
-      child: AnimatedScale(
-        scale: down ? .965 : 1,
-        duration: const Duration(milliseconds: 140),
-        curve: Curves.easeOutBack,
+      child: AScale(
+        scale: down && !MediaQuery.disableAnimationsOf(context) ? .96 : 1,
+        physics: _pressSpring,
         child: widget.child,
       ),
     );
@@ -283,20 +288,32 @@ class GField extends StatelessWidget {
 
 class Seg extends StatelessWidget {
   final List<String> labels;
+  final List<String>? semantic;
   final int index;
   final ValueChanged<int> onChanged;
   const Seg({
     super.key,
     required this.labels,
+    this.semantic,
     required this.index,
     required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
+    final base = Theme.of(context).textTheme.bodyMedium;
+    final style = TextStyle(
+      fontFamily: base?.fontFamily,
+      fontFamilyFallback: base?.fontFamilyFallback,
+    );
     return GlassSegmentedControl(
       height: 44,
-      segments: [for (final l in labels) GlassSegment(label: l)],
+      selectedTextStyle: style,
+      unselectedTextStyle: style,
+      segments: [
+        for (var i = 0; i < labels.length; i++)
+          GlassSegment(label: labels[i], semanticLabel: semantic?[i]),
+      ],
       selectedIndex: index,
       onSegmentSelected: onChanged,
     );
@@ -308,8 +325,10 @@ class GPage extends StatelessWidget {
   final String? backLabel;
   final List<Widget> children;
   final Widget? trailing;
+  final ScrollController? controller;
   const GPage({
     super.key,
+    this.controller,
     required this.title,
     required this.children,
     this.backLabel,
@@ -332,6 +351,7 @@ class GPage extends StatelessWidget {
       ),
       body: SafeArea(
         child: ListView(
+          controller: controller,
           padding: const EdgeInsets.fromLTRB(20, 56, 20, 28),
           children: [
             Padding(
