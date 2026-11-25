@@ -114,7 +114,7 @@ for n, m in dens.items():
     save(render(int(108 * m), 'fg', 1.15), r + 'ic_launcher_foreground.png')
     save(render(int(108 * m), 'mono', 1.15, (255, 255, 255, 255)), r + 'ic_launcher_monochrome.png')
     save(render(int(108 * m), 'bg'), r + 'ic_launcher_background.png')
-    save(shaped(int(48 * m), 'rounded'), r + 'ic_launcher.png')
+    save(shaped(int(48 * m), 'circle'), r + 'ic_launcher.png')
     save(shaped(int(48 * m), 'circle'), r + 'ic_launcher_round.png')
     save(render_notif(int(24 * m)), f'{OUT}/android/res/drawable-{n}/ic_stat_ryovx.png')
 save(shaped(512, 'square', 1.2), f'{OUT}/playstore/ic_launcher_512_fullbleed.png')
