@@ -2,7 +2,7 @@ const Map<String, Map<String, String>> homeL10n = {
   'en': {
     'search': 'Search',
     'm_transfer': 'Transfer Codes',
-    'm_how': 'How it works',
+    'm_how': 'Guided tour',
     'empty_head': "There isn't any code here.",
     'empty_go': 'Start Transferring',
     'empty_new': 'Create Code',
@@ -17,7 +17,7 @@ const Map<String, Map<String, String>> homeL10n = {
   'ar': {
     'search': 'بحث',
     'm_transfer': 'نقل الرموز',
-    'm_how': 'كيف يعمل',
+    'm_how': 'جولة إرشادية',
     'empty_head': 'لا يوجد أي رمز هنا.',
     'empty_go': 'ابدأ النقل',
     'empty_new': 'إنشاء رمز',
@@ -35,7 +35,7 @@ const Map<String, Map<String, String>> homeL10n = {
   'ja': {
     'search': '検索',
     'm_transfer': 'コードを移行',
-    'm_how': '使い方',
+    'm_how': 'ガイドツアー',
     'empty_head': 'コードがありません。',
     'empty_go': '移行を始める',
     'empty_new': 'コードを作成',
@@ -49,7 +49,7 @@ const Map<String, Map<String, String>> homeL10n = {
   'zh': {
     'search': '搜索',
     'm_transfer': '转移验证码',
-    'm_how': '使用说明',
+    'm_how': '引导教程',
     'empty_head': '此处没有任何验证码。',
     'empty_go': '开始转移',
     'empty_new': '创建验证码',
@@ -63,7 +63,7 @@ const Map<String, Map<String, String>> homeL10n = {
   'ru': {
     'search': 'Поиск',
     'm_transfer': 'Перенос кодов',
-    'm_how': 'Как это работает',
+    'm_how': 'Обзорный тур',
     'empty_head': 'Здесь пока нет кодов.',
     'empty_go': 'Начать перенос',
     'empty_new': 'Создать код',
