@@ -207,4 +207,32 @@ void main() {
     await shot(t, '32_ja_about');
     await ft.end(t);
   });
+  testWidgets('zh ru and tutorial', (t) async {
+    for (final c in [('zh', '关于我们', '使用说明'), ('ru', 'О нас', 'Как это работает')]) {
+      await ft.boot(
+        t,
+        setup: (f) {
+          f.prefs['lang'] = c.$1;
+          f.prefs['theme'] = 'dark';
+        },
+      );
+      await shot(t, '40_${c.$1}_home');
+      await ft.tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
+      await ft.tap(t, find.text(c.$3));
+      await shot(t, '41_${c.$1}_how');
+      await back(t);
+      await menuTo(t, c.$2);
+      await shot(t, '42_${c.$1}_about');
+      await ft.end(t);
+    }
+    await ft.boot(t, setup: (f) => f.prefs['theme'] = 'dark');
+    await ft.tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
+    await ft.tap(t, find.text('How it works'));
+    await shot(t, '43_en_how_new');
+    await t.drag(find.byType(ListView).first, const Offset(0, -700));
+    await ft.settle(t, 300);
+    await ft.tap(t, find.text('Add an account'));
+    await shot(t, '44_en_tutorial');
+    await ft.end(t);
+  });
 }
