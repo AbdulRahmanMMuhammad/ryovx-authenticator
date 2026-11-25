@@ -1,6 +1,6 @@
 # Ryovx Authenticator
 
-Authenticator app for Android (codes are generated on the device), built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese, Chinese, Russian. Status: test build 0.5.0-test (build 19, versionCode 2019), not independently audited, not run on a device yet, not for real accounts.
+Authenticator app for Android (codes are generated on the device), built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese, Chinese, Russian. Status: release 1.0.0 (build 20, versionCode 2020), built without R8 and signed with the debug signer for local re-signing. Not run on a device by the build agent; the first-navigation freeze fix is unproven on hardware.
 
 ## Features
 - TOTP (SHA-1, SHA-256, SHA-512, 5 to 10 digits, custom period) and HOTP with a next-code button. Steam accounts that were imported keep working, but Steam cannot be created.
