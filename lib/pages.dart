@@ -1070,6 +1070,14 @@ class AboutPage extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              if (vm.code != 'ar')
+                Text(
+                  l.t('ab_name_ar'),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Theme.of(context).hintColor,
+                  ),
+                ),
               const SizedBox(height: 10),
               _hint(context, l.t('ab_own'), size: 13),
               const SizedBox(height: 6),
@@ -1086,7 +1094,7 @@ class AboutPage extends StatelessWidget {
               const SizedBox(height: 10),
               Directionality(
                 textDirection: TextDirection.ltr,
-                child: _hint(context, '0.3.3-test (7)', size: 13),
+                child: _hint(context, '0.3.4-test (10)', size: 13),
               ),
             ],
           ),
