@@ -36,10 +36,10 @@ class TransferPage extends BasePage {
           });
         }
         return Tour.scope(
+          2,
           (tc) => GPage(
             title: l.t('tr_title'),
             backLabel: l.t('back'),
-            trailing: Tour.help(tc, l, [Tour.trExport, Tour.trImport]),
             children: [
               Tour.step(
                 Tour.trExport,
