@@ -1,6 +1,6 @@
 # Ryovx Authenticator
 
-Offline authenticator app for Android, built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese, Chinese, Russian. Status: test build 0.3.3-test (versionCode 7), not independently audited, not run on a device yet, not for real accounts.
+Offline authenticator app for Android, built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese, Chinese, Russian. Status: test build 0.3.4-test (build 10, versionCode 2010 for arm64), not independently audited, not run on a device yet, not for real accounts.
 
 ## Features
 - TOTP (SHA-1, SHA-256, SHA-512, 5 to 10 digits, custom period) and HOTP with a next-code button. Steam accounts that were imported keep working, but Steam cannot be created.
@@ -24,11 +24,12 @@ Offline authenticator app for Android, built with Flutter (Dart UI) over a small
 - Sensitive actions (reveal, export, delete) ask again for the device lock or app password when that setting is on.
 
 ## Build
-Requires Flutter (3.50.1 was used), JDK 17, Python 3 with Pillow (`pip install pillow`). The Gradle wrapper and the binary brand assets are not in the repo. On a fresh clone, run these in order (the asset step must come after `flutter create` and before the build):
+Requires Flutter (3.50.1 was used), JDK 17, Python 3 with Pillow and PyMuPDF (`pip install pillow pymupdf`). The Gradle wrapper and the binary brand assets are not in the repo. On a fresh clone, run these in order (the asset step must come after `flutter create` and before the build):
 
     flutter create --platforms android --project-name ryovx_auth .
     rm test/widget_test.dart
     python3 tools/gen_assets.py
+    python3 tools/gen_brands.py
     flutter pub get
     flutter build apk --release --target-platform android-arm64 --split-per-abi
 
@@ -46,3 +47,7 @@ Consent versioning: the accepted policy version is stored (currently eula-v1). I
 Brand assets: the logo is stored as a text alpha mask in tools/logo_mask.b64. Run `python3 tools/gen_assets.py` (needs Pillow) to regenerate assets/logo.png and the launcher icons (drawable-nodpi foreground and the mipmap PNGs) before building. The script is deterministic.
 
 Backups and transfer files use the .rac extension (Ryovx Authenticator Codes). Import accepts any file name.
+
+Service icons: `python3 tools/gen_brands.py` renders the bundled brand glyphs (white masks, 96 px) into assets/brands/ from the Simple Icons sources in tools/brands_src (version 16.38.1, CC0 1.0, licence copy in assets/brands/LICENSE-simple-icons.md) and rewrites lib/brands_data.dart and assets/brands/COVERAGE.md. It is deterministic and stops on any source file without an entry in tools/brands_src/data.json. The 37 bundled brands are listed in assets/brands/COVERAGE.md; other names get a coloured initial tile. Glyphs that Simple Icons no longer provides are not included and nothing was drawn as a substitute. No trademark clearance is claimed.
+
+Custom services: the service name, description and optional logo are stored inside the encrypted vault and in protected .rac backups as an optional additive "services" section. Standard otpauth export and Google migration cannot carry them.
