@@ -26,7 +26,7 @@ class _ConsentGateState extends BasePageState<ConsentGate> {
       body: Backdrop(
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(vertical: 20),
             child: Column(
               children: [
                 Text(
@@ -37,20 +37,16 @@ class _ConsentGateState extends BasePageState<ConsentGate> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Spacer(),
-                legalLinks(context, vm),
-                const SizedBox(height: 8),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: agreed,
-                  activeColor: accent,
-                  title: Text(l.t('ob_agree')),
-                  onChanged: (v) => setState(() => agreed = v == true),
+                LegalAccept(
+                  vm: vm,
+                  onChanged: (v) => setState(() => agreed = v),
                 ),
-                GButton(
-                  l.t('cont'),
-                  agreed ? () => vm.setPref('consent', legalVersion) : null,
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: GButton(
+                    l.t('cont'),
+                    agreed ? () => vm.setPref('consent', legalVersion) : null,
+                  ),
                 ),
               ],
             ),
