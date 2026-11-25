@@ -26,6 +26,8 @@ class _OnboardingState extends BasePageState<Onboarding> {
 
   Future<void> finish(bool transfer) async {
     vm.openTransfer = transfer;
+    vm.tourOnboard = true;
+    vm.statusKnown = false;
     await vm.setPref('consent', legalVersion);
     await vm.setPref('onboarded', 'yes');
     await vm.unlock();
