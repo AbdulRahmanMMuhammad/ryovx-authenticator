@@ -6,6 +6,23 @@ import 'package:flutter/services.dart';
 
 import 'l10n.dart';
 
+String prettyService(String raw) {
+  var v = raw.trim();
+  if (v.isEmpty) return v;
+  if (!v.contains(' ') && !v.contains('@') && v.contains('.')) {
+    var h = v.replaceFirst(RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*://'), '');
+    h = h.split(RegExp(r'[/?#:]')).first;
+    final parts = h.split('.').where((e) => e.isNotEmpty).toList();
+    if (parts.length >= 2) {
+      const second = {'co', 'com', 'org', 'net', 'gov', 'edu', 'ac'};
+      var i = parts.length - 2;
+      if (i > 0 && second.contains(parts[i]) && parts.last.length == 2) i--;
+      v = parts[i];
+    }
+  }
+  return v[0].toUpperCase() + v.substring(1);
+}
+
 class Item {
   final String id, issuer, name, type;
   final List<String> tags;
@@ -16,7 +33,7 @@ class Item {
     this.type, [
     this.tags = const [],
   ]);
-  String get title => issuer.isEmpty ? name : issuer;
+  String get title => prettyService(issuer.isEmpty ? name : issuer);
   String get subtitle => issuer.isEmpty ? '' : name;
 }
 
@@ -39,11 +56,12 @@ class Vm extends ChangeNotifier {
       lang = 'system',
       lockMode = 'device',
       reauth = 'on',
+      icons = 'on',
       onboarded = 'no',
       consent = 'no';
   List<String> customTags = [];
   String query = '', filter = '';
-  String view = 'list', scope = 'both', openSvc = '';
+  String view = 'list', openSvc = '';
   final Set<String> selected = {};
   int waitSeconds = 0;
   bool ready = false, openTransfer = false;
@@ -99,13 +117,7 @@ class Vm extends ChangeNotifier {
     final svc = i.title.toLowerCase().contains(q);
     final acc =
         i.name.toLowerCase().contains(q) || i.issuer.toLowerCase().contains(q);
-    final okQ =
-        q.isEmpty ||
-        (scope == 'service'
-            ? svc
-            : scope == 'account'
-            ? i.name.toLowerCase().contains(q)
-            : (svc || acc));
+    final okQ = q.isEmpty || (svc || acc);
     final okT = filter.isEmpty || i.tags.contains(filter.substring(2));
     return okQ && okT;
   }
@@ -129,11 +141,6 @@ class Vm extends ChangeNotifier {
     view = m;
     openSvc = '';
     setPref('view', m);
-  }
-
-  void setScope(String s) {
-    scope = s;
-    notifyListeners();
   }
 
   void openService(String s) {
@@ -227,6 +234,7 @@ class Vm extends ChangeNotifier {
     lang = p['lang'] as String;
     lockMode = (p['lock'] as String?) ?? 'device';
     reauth = (p['reauth'] as String?) ?? 'on';
+    icons = (p['icons'] as String?) ?? 'on';
     onboarded = (p['onboarded'] as String?) ?? 'no';
     consent = (p['consent'] as String?) ?? 'no';
     view = (p['view'] as String?) ?? 'list';
@@ -244,6 +252,7 @@ class Vm extends ChangeNotifier {
     if (key == 'theme') theme = value;
     if (key == 'lang') lang = value;
     if (key == 'reauth') reauth = value;
+    if (key == 'icons') icons = value;
     if (key == 'onboarded') onboarded = value;
     if (key == 'consent') consent = value;
     if (key == 'tags')
@@ -271,7 +280,7 @@ class Vm extends ChangeNotifier {
     }
     notifyListeners();
     return r['err'] == 'wait'
-        ? '${l.t('pw_wait')} $waitSeconds ${l.t('seconds')}'
+        ? '${l.t('pw_wait')} ${l.n('seconds_n', waitSeconds)}'
         : l.t('pw_bad');
   }
 
@@ -397,8 +406,12 @@ class Vm extends ChangeNotifier {
 
   Future<void> saveCustomTags(List<String> t) => setPref('tags', t.join('\n'));
 
-  Future<Map<String, dynamic>> scan() async =>
-      Map<String, dynamic>.from(await _c.invokeMethod('scan'));
+  Future<Map<String, dynamic>> scan() async => Map<String, dynamic>.from(
+    await _c.invokeMethod('scan', {
+      'hint': l.t('scan_hint'),
+      'close': l.t('cancel'),
+    }),
+  );
 
   Future<Map<String, dynamic>> interopExport(
     List<String> ids, {
