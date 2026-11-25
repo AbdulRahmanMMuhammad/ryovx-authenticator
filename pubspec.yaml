@@ -1,7 +1,7 @@
 name: ryovx_auth
 description: Ryovx Authenticator
 publish_to: none
-version: 0.4.0-test+13
+version: 0.5.0-test+17
 
 environment:
   sdk: ^3.14.0
@@ -16,12 +16,15 @@ dependencies:
   liquid_glass_widgets: ^1.21.0
   onboarding_view: ^1.0.1
   showcase_tutorial: ^1.15.1
+  animations: ^3.0.0
+  flutter_physics: ^0.2.3
 
 flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
     - assets/brands/
+    - assets/splash/
 
 dev_dependencies:
   flutter_test:
