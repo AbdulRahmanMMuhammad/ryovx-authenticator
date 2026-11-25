@@ -221,7 +221,13 @@ class _OnboardingState extends State<Onboarding> {
   }
 
   Widget _langs() {
-    const items = [('en', 'English'), ('ar', 'العربية'), ('ja', '日本語')];
+    const items = [
+      ('en', 'English'),
+      ('ar', 'العربية'),
+      ('ja', '日本語'),
+      ('zh', '中文'),
+      ('ru', 'Русский'),
+    ];
     final cur = vm.lang == 'system' ? vm.code : vm.lang;
     return Column(
       children: [
@@ -276,49 +282,7 @@ class _OnboardingState extends State<Onboarding> {
     );
   }
 
-  Widget _features() {
-    final l = vm.l;
-    Widget row(IconData i, String t, String s) => Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Glass(
-        child: Row(
-          children: [
-            Icon(i, color: accentFg, size: 34),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t,
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    s,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Theme.of(context).hintColor,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    return Column(
-      children: [
-        row(CupertinoIcons.lock_shield_fill, l.t('f1'), l.t('f1s')),
-        row(CupertinoIcons.qrcode_viewfinder, l.t('f2'), l.t('f2s')),
-        row(CupertinoIcons.arrow_right_arrow_left, l.t('f3'), l.t('f3s')),
-      ],
-    );
-  }
+  Widget _features() => featureList(context, vm);
 }
 
 class _Step extends StatelessWidget {
@@ -378,4 +342,48 @@ class _Step extends StatelessWidget {
       ),
     );
   }
+}
+
+Widget featureList(BuildContext context, Vm vm) {
+  final l = vm.l;
+  Widget row(IconData i, String t, String s) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Glass(
+      child: Row(
+        children: [
+          Icon(i, color: accentFg, size: 34),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  s,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: Theme.of(context).hintColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+  return Column(
+    children: [
+      row(CupertinoIcons.lock_shield_fill, l.t('f1'), l.t('f1s')),
+      row(CupertinoIcons.qrcode_viewfinder, l.t('f2'), l.t('f2s')),
+      row(CupertinoIcons.arrow_right_arrow_left, l.t('f3'), l.t('f3s')),
+    ],
+  );
 }
