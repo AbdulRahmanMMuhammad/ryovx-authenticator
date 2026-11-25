@@ -1,0 +1,42 @@
+const Map<String, Map<String, String>> addL10n = {
+  'en': {
+    'scan_qr': 'Scan QR code',
+    'manual': 'Manual',
+    'otp_link': 'otpauth:// link',
+    'adv': 'Advanced',
+    'algo': 'Algorithm',
+    'digits': 'Digits',
+  },
+  'ar': {
+    'scan_qr': 'مسح رمز QR',
+    'manual': 'يدوي',
+    'otp_link': 'رابط otpauth://',
+    'adv': 'خيارات متقدمة',
+    'algo': 'الخوارزمية',
+    'digits': 'الأرقام',
+  },
+  'ja': {
+    'scan_qr': 'QRコードをスキャン',
+    'manual': '手動',
+    'otp_link': 'otpauth:// リンク',
+    'adv': '詳細設定',
+    'algo': 'アルゴリズム',
+    'digits': '桁数',
+  },
+  'zh': {
+    'scan_qr': '扫描二维码',
+    'manual': '手动',
+    'otp_link': 'otpauth:// 链接',
+    'adv': '高级选项',
+    'algo': '算法',
+    'digits': '位数',
+  },
+  'ru': {
+    'scan_qr': 'Сканировать QR-код',
+    'manual': 'Вручную',
+    'otp_link': 'Ссылка otpauth://',
+    'adv': 'Дополнительно',
+    'algo': 'Алгоритм',
+    'digits': 'Количество цифр',
+  },
+};
