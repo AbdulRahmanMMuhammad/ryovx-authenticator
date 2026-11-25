@@ -226,4 +226,50 @@ class CoreTest {
         val old = Codec.fromJson("""{"v":2,"accounts":[{"issuer":"A","name":"n","secret":"GEZDGNBVGY3TQOJQ"}]}""".toByteArray())
         assertEquals(emptyList<String>(), old[0].tags)
     }
+
+    private val svcSample = """{"acme":{"n":"Acme","d":"Work inbox","l":"AAAA"}}"""
+
+    @Test fun servicesRideInTheProtectedBackupAndRestore() {
+        val acc = listOf(Account(issuer = "A", name = "b", secret = sha1))
+        Codec.services = svcSample
+        val pw = "correct horse battery".toCharArray()
+        val enc = ExportCrypto.encrypt(Codec.toJson(acc), pw)
+        Codec.services = ""
+        val plain = ExportCrypto.decrypt(enc, pw)!!
+        assertEquals(1, Codec.fromJson(plain).size)
+        val sv = Codec.servicesOf(plain)
+        assertEquals("Work inbox", org.json.JSONObject(sv).getJSONObject("acme").getString("d"))
+        Codec.services = ""
+    }
+
+    @Test fun oldFormatBackupsHaveNoServicesAndStillLoad() {
+        val old = """{"v":3,"accounts":[{"issuer":"A","name":"n","secret":"GEZDGNBVGY3TQOJQ"}]}""".toByteArray()
+        assertEquals(1, Codec.fromJson(old).size)
+        assertEquals("", Codec.servicesOf(old))
+    }
+
+    @Test fun readersThatOnlyKnowAccountsIgnoreTheServicesSection() {
+        Codec.services = svcSample
+        val bytes = Codec.toJson(listOf(Account(issuer = "A", name = "b", secret = sha1)))
+        Codec.services = ""
+        val root = org.json.JSONObject(String(bytes))
+        assertEquals(3, root.getInt("v"))
+        assertEquals(1, root.getJSONArray("accounts").length())
+        assertEquals("A", root.getJSONArray("accounts").getJSONObject(0).getString("issuer"))
+        assertTrue(root.has("services"))
+    }
+
+    @Test fun restoreKeepsExistingServicesAndAddsMissingOnes() {
+        val cur = """{"acme":{"n":"Acme","d":"mine","l":""}}"""
+        val inc = """{"acme":{"n":"Acme","d":"theirs","l":""},"zed":{"n":"Zed","d":"","l":""}}"""
+        val m = org.json.JSONObject(Codec.mergeServices(cur, inc))
+        assertEquals("mine", m.getJSONObject("acme").getString("d"))
+        assertTrue(m.has("zed"))
+    }
+
+    @Test fun malformedOrOversizedServicesAreDropped() {
+        assertEquals("", Codec.servicesOf("""{"accounts":[],"services":{"a":{"n":""},"b":5}}""".toByteArray()))
+        assertEquals("", Codec.servicesOf("not json".toByteArray()))
+        assertEquals(0, Codec.cleanServices("""{"a":{"n":"A","d":"","l":"${"x".repeat(170000)}"}}""").getJSONObject("a").getString("l").length)
+    }
 }
