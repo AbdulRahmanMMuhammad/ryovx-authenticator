@@ -21,10 +21,10 @@ class SettingsPage extends BasePage {
         const themes = ['light', 'dark', 'system'];
         const langs = ['system', 'en', 'ar', 'ja', 'zh', 'ru'];
         return Tour.scope(
+          3,
           (tc) => GPage(
             title: l.t('settings'),
             backLabel: l.t('back'),
-            trailing: Tour.help(tc, l, [Tour.stApp, Tour.stSec]),
             children: [
               Tour.step(
                 Tour.stApp,
@@ -98,6 +98,20 @@ class SettingsPage extends BasePage {
                             ),
                         ],
                       ),
+                      const SizedBox(height: 10),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          l.t('anim_t'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(l.t('anim_s')),
+                        value: vm.anim == 'on',
+                        onChanged: (v) => vm.setPref('anim', v ? 'on' : 'off'),
+                      ),
                     ],
                   ),
                 ),
@@ -121,6 +135,11 @@ class SettingsPage extends BasePage {
                       const SizedBox(height: 10),
                       Seg(
                         labels: [
+                          l.t('sec_none_t'),
+                          l.t('sec_dev_t'),
+                          l.t('sec_pw_t'),
+                        ],
+                        semantic: [
                           l.t('sec_none'),
                           l.t('sec_dev'),
                           l.t('sec_pw'),
@@ -129,8 +148,8 @@ class SettingsPage extends BasePage {
                         onChanged: (i) {
                           final cur = vm.noLock ? 0 : (vm.pwMode ? 2 : 1);
                           if (i == cur) return;
-                          if (i == 0 && !vm.pwMode) {
-                            vm.setLock('none').then((r) {
+                          if (!vm.pwMode && i != 2) {
+                            vm.setLock(i == 0 ? 'none' : 'device').then((r) {
                               if (r != null) vm.say(r);
                             });
                             return;
@@ -182,10 +201,66 @@ class SettingsPage extends BasePage {
                   ),
                 ),
               ),
+              const SizedBox(height: 14),
+              Tour.step(
+                Tour.stDanger,
+                l.page('tour'),
+                'tour_st_danger',
+                Glass(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l.t('danger_title'),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                          color: kRed,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      hintText(context, l.t('danger_body'), size: 14),
+                      const SizedBox(height: 12),
+                      GButton(
+                        l.t('danger_btn'),
+                        () => _erase(context),
+                        primary: false,
+                        danger: true,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         );
       },
     );
+  }
+
+  Future<void> _erase(BuildContext context) async {
+    final l = vm.l;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l.t('danger_title')),
+        content: Text(l.t('danger_confirm')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l.t('cancel')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l.t('danger_btn'), style: const TextStyle(color: kRed)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final pw = await askAppPw(context, vm, force: true);
+    if (pw == null) return;
+    final e = await vm.eraseAll(appPw: pw);
+    vm.say(e ?? l.t('danger_done'));
   }
 }
