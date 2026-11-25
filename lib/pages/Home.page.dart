@@ -36,7 +36,8 @@ class _HomeState extends BasePageState<Home> {
     if (vm.openTransfer) {
       vm.openTransfer = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) push(context, TransferPage(vm: vm));
+        if (mounted)
+          push(context, TransferPage(vm: vm)).then((_) => vm.transferClosed());
       });
     }
   }
