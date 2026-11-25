@@ -3,7 +3,6 @@ import 'account.l10n.dart';
 import 'add.l10n.dart';
 import 'browse.l10n.dart';
 import 'common.l10n.dart';
-import 'guide.l10n.dart';
 import 'home.l10n.dart';
 import 'legal.l10n.dart';
 import 'lock.l10n.dart';
@@ -19,7 +18,6 @@ const Map<String, Map<String, Map<String, String>>> pageL10n = {
   'add': addL10n,
   'browse': browseL10n,
   'common': commonL10n,
-  'guide': guideL10n,
   'home': homeL10n,
   'legal': legalL10n,
   'lock': lockL10n,
