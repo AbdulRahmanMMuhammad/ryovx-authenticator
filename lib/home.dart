@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'brands.dart';
 import 'browse.dart';
 import 'glass.dart';
 import 'pages.dart';
@@ -462,6 +463,18 @@ class _HomeState extends State<Home> {
                   ),
                 ),
               );
+              final sd = vm.svc[Vm.svcKey(vm.openSvc)]?['d'] ?? '';
+              if (sd.isNotEmpty) {
+                children.add(
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      sd,
+                      style: TextStyle(color: Theme.of(context).hintColor),
+                    ),
+                  ),
+                );
+              }
             }
             if (vm.view == 'grid') {
               children.add(
@@ -548,7 +561,7 @@ class AccountCard extends StatelessWidget {
     return Semantics(
       container: true,
       selected: sel,
-      label: '${item.title}. $sub. $spoken',
+      label: '${item.display}. $spoken',
       value: hotp ? null : vm.l.n('seconds_n', ci?.left ?? 0),
       onTapHint: selecting ? null : vm.l.t('copied'),
       child: Press(
@@ -583,35 +596,35 @@ class AccountCard extends StatelessWidget {
                 if (vm.icons == 'on')
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 14),
-                    child: ServiceMark(item.title),
+                    child: ServiceMark(item.title, vm.svc),
                   ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       ExcludeSemantics(
-                        child: Text(
-                          item.title,
+                        child: Text.rich(
+                          TextSpan(
+                            text: item.title,
+                            children: [
+                              if (sub.isNotEmpty)
+                                TextSpan(
+                                  text: '\n($sub)',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w400,
+                                    color: Theme.of(context).hintColor,
+                                  ),
+                                ),
+                            ],
+                          ),
                           style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w600,
                           ),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      if (sub.isNotEmpty)
-                        ExcludeSemantics(
-                          child: Text(
-                            sub,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Theme.of(context).hintColor,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
                       const SizedBox(height: 6),
                       ExcludeSemantics(
                         child: Directionality(
@@ -991,41 +1004,6 @@ class _TagSheetState extends State<TagSheet> {
                 }),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class ServiceMark extends StatelessWidget {
-  final String name;
-  const ServiceMark(this.name, {super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final t = name.trim();
-    final c = t.isEmpty
-        ? '?'
-        : String.fromCharCode(t.runes.first).toUpperCase();
-    final hue = (t.runes.fold<int>(7, (a, b) => (a * 31 + b) & 0xFFFF) % 360)
-        .toDouble();
-    final col = HSLColor.fromAHSL(1, hue, .45, .38).toColor();
-    return ExcludeSemantics(
-      child: Container(
-        width: 42,
-        height: 42,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(13),
-          color: col,
-        ),
-        child: Text(
-          c,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
           ),
         ),
       ),
