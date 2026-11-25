@@ -75,7 +75,13 @@ class _RyovxAppState extends State<RyovxApp> {
         debugShowCheckedModeBanner: false,
         title: 'Ryovx Authenticator',
         locale: vm.locale,
-        supportedLocales: const [Locale('en'), Locale('ar'), Locale('ja')],
+        supportedLocales: const [
+          Locale('en'),
+          Locale('ar'),
+          Locale('ja'),
+          Locale('zh'),
+          Locale('ru'),
+        ],
         localizationsDelegates: const [
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
