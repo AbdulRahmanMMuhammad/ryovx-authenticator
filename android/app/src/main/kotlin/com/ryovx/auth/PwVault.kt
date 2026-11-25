@@ -4,8 +4,6 @@ import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Cipher
@@ -77,14 +75,11 @@ class PwVault(context: Context) {
         c.updateAAD(h)
         val out = h + iv + c.doFinal(Codec.toJson(list))
         FileOutputStream(tmp).use { it.write(out); it.fd.sync() }
-        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        check(tmp.renameTo(file)) { "vault write failed" }
     }
 
     private fun derive(password: CharArray, salt: ByteArray, it: Int): ByteArray {
-        val spec = PBEKeySpec(password, salt, it, 256)
-        try {
-            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        } finally { spec.clearPassword() }
+        return Pbkdf2.derive(password, salt, it)
     }
 
     companion object {
