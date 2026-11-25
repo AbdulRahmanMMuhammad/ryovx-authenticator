@@ -4,7 +4,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ryovx_auth/browse.dart';
 
 import 'flow_test.dart' as ft;
 
@@ -131,15 +130,7 @@ void main() {
     await shot(t, '20_brand_list');
     await ft.tap(t, find.byIcon(CupertinoIcons.folder));
     await shot(t, '21_brand_services');
-    await ft.tap(t, find.byIcon(CupertinoIcons.add_circled_solid));
-    await ft.tap(t, find.text('Add service'));
-    final fs = find.descendant(
-      of: find.byType(ServiceEditor),
-      matching: find.byType(TextField),
-    );
-    await t.enterText(fs.first, 'Notion');
-    await t.enterText(fs.last, 'Team notes');
-    await shot(t, '22_add_service');
+    await shot(t, '22_services_view');
     await ft.end(t);
   });
   testWidgets('en light pages', (t) async {
@@ -276,6 +267,89 @@ void main() {
     await ft.settle(t, 300);
     await ft.tap(t, find.text('Add an account'));
     await shot(t, '44_en_tutorial');
+    await ft.end(t);
+  });
+  testWidgets('domain settings and separate legal pages', (t) async {
+    await ft.boot(t, setup: (f) => f.prefs['theme'] = 'dark');
+    await ft.tap(t, find.byIcon(CupertinoIcons.folder));
+    await t.longPress(find.text('Acme Cloud'));
+    await ft.settle(t, 600);
+    await shot(t, '50_service_settings');
+    await t.enterText(find.byType(EditableText).last, 'example.com');
+    await ft.settle(t, 300);
+    await shot(t, '54_service_settings_filled');
+    await t.tapAt(const Offset(180, 40));
+    await ft.settle(t, 500);
+    await menuTo(t, 'About Us');
+    await shot(t, '51_about_legal_links');
+    await ft.tap(t, find.text('End User License Agreement'));
+    await shot(t, '52_eula_page');
+    await back(t);
+    await ft.tap(t, find.text('Privacy Policy'));
+    await shot(t, '53_privacy_page');
+    await ft.end(t);
+  });
+  testWidgets('tour step', (t) async {
+    await ft.boot(t, setup: (f) => f.prefs['theme'] = 'dark');
+    await ft.tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
+    await ft.tap(t, find.text('How it works'));
+    await ft.settle(t, 800);
+    await t.tap(find.text('Start the guided tour'));
+    await ft.settle(t, 600);
+    await t.pump(const Duration(seconds: 1));
+    await shot(t, '55_tour_step_search');
+    await ft.end(t);
+  });
+  for (final lang in ['en', 'ar', 'ja']) {
+    testWidgets('page tours $lang', (t) async {
+      final names = {
+        'en': ['Transfer Codes', 'Settings'],
+        'ar': ['نقل الرموز', 'الإعدادات'],
+        'ja': ['コードを移行', '設定'],
+      }[lang]!;
+      await ft.boot(
+        t,
+        setup: (f) {
+          f.prefs['theme'] = 'dark';
+          f.prefs['lang'] = lang;
+        },
+      );
+      await t.drag(find.byType(ListView).first, const Offset(0, 800));
+      await ft.settle(t, 300);
+      await ft.tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
+      await ft.tap(t, find.text(names[0]));
+      await ft.settle(t, 800);
+      await t.tap(find.byIcon(CupertinoIcons.question_circle));
+      await ft.settle(t, 600);
+      await t.pump(const Duration(seconds: 1));
+      await shot(t, '60_tour_transfer_$lang');
+      for (var k = 0; k < 3; k++) {
+        await t.tapAt(const Offset(200, 120));
+        await ft.settle(t, 600);
+        await t.pump(const Duration(seconds: 1));
+      }
+      await ft.tap(t, find.byIcon(CupertinoIcons.back).first);
+      await ft.settle(t, 600);
+      await t.drag(find.byType(ListView).first, const Offset(0, 800));
+      await ft.settle(t, 300);
+      await ft.tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
+      await ft.tap(t, find.text(names[1]));
+      await ft.settle(t, 800);
+      await t.tap(find.byIcon(CupertinoIcons.question_circle));
+      await ft.settle(t, 600);
+      await t.pump(const Duration(seconds: 1));
+      await shot(t, '61_tour_settings_$lang');
+      await ft.end(t);
+    });
+  }
+  testWidgets('add tour', (t) async {
+    await ft.boot(t, setup: (f) => f.prefs['theme'] = 'dark');
+    await ft.tap(t, find.text('Add account'));
+    await ft.settle(t, 800);
+    await t.tap(find.byIcon(CupertinoIcons.question_circle));
+    await ft.settle(t, 600);
+    await t.pump(const Duration(seconds: 1));
+    await shot(t, '62_tour_add_en');
     await ft.end(t);
   });
 }
