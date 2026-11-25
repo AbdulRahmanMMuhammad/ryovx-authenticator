@@ -34,7 +34,7 @@ Future<String?> askAppPw(
   return r;
 }
 
-void push(BuildContext context, Widget w) => Navigator.of(context).push(
+Future<void> push(BuildContext context, Widget w) => Navigator.of(context).push(
   MaterialPageRoute<void>(
     settings: RouteSettings(name: w.runtimeType.toString()),
     builder: (_) => w,
