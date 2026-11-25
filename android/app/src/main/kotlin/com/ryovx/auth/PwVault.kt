@@ -50,7 +50,9 @@ class PwVault(context: Context) {
             val c = Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, raw, 24, 12))
             c.updateAAD(h)
-            val list = Codec.fromJson(c.doFinal(raw, 36, raw.size - 36))
+            val plain = c.doFinal(raw, 36, raw.size - 36)
+            val list = Codec.fromJson(plain)
+            Codec.services = Codec.servicesOf(plain)
             key = k; header = h
             list
         } catch (e: Exception) { k.fill(0); null }
