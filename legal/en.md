@@ -4,7 +4,7 @@
 Version 1.0. Effective from the date of first release of this version of the App.
 
 ## 1. Parties and definitions
-1.1 "Developer" means عبدالرحمن محمد ربيع أحمد, the founder, owner and developer of Ryovx and of the App. "Ryovx" is the name and brand of the App and of its related products.
+1.1 "Developer" means AbdulRahman Muhammad Rabie Ahmed (عبدالرحمن محمد ربيع أحمد), the founder, owner and developer of Ryovx and of the App. "Ryovx" is the name and brand of the App and of its related products.
 1.2 "App" means Ryovx Authenticator for Android, including its code, design, logo, text, translations and any updates.
 1.3 "You" means the individual who installs or uses the App.
 1.4 "Personal Use" means use by an individual, on that individual's own device, for that individual's own accounts, including work accounts. An employee or member of an organization who chooses to use the App on his or her own is a personal user.
@@ -77,7 +77,7 @@ WhatsApp: https://wa.me/@MsgRyovx
 Version 1.0. Effective from the date of first release of this version of the App.
 
 ## 1. Who is responsible
-The App is developed and owned by عبدالرحمن محمد ربيع أحمد, who publishes it under the Ryovx brand (the "Developer"). Contact: WhatsApp, https://wa.me/@MsgRyovx.
+The App is developed and owned by AbdulRahman Muhammad Rabie Ahmed (عبدالرحمن محمد ربيع أحمد), who publishes it under the Ryovx brand (the "Developer"). Contact: WhatsApp, https://wa.me/@MsgRyovx.
 
 ## 2. Summary
 Ryovx Authenticator creates one-time codes on Your device. It has no account system, no server of its own, and no analytics, advertising or tracking. Your accounts and secret keys stay in an encrypted vault on Your device. They leave the device only when You choose to export or transfer them.
