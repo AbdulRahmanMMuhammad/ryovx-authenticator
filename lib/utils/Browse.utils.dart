@@ -435,7 +435,12 @@ class AccountTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: vm.tickN,
+    builder: (context, _) => _inner(context),
+  );
+
+  Widget _inner(BuildContext context) {
     final ci = vm.codes[item.id];
     final code = ci?.code ?? '';
     final hotp = item.type == 'hotp';
