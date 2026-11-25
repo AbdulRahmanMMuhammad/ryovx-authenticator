@@ -13,7 +13,7 @@ plugins {
 android {
     lint { checkReleaseBuilds = false }
     namespace = "com.ryovx.auth"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -23,7 +23,7 @@ android {
 
     defaultConfig {
         applicationId = "com.ryovx.auth"
-        minSdk = 30
+        minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -49,8 +49,8 @@ android {
             } else if (project.hasProperty("ryovxTestSign")) {
                 signingConfig = signingConfigs.getByName("debug")
             }
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = !project.hasProperty("ryovxNoMinify")
+            isShrinkResources = !project.hasProperty("ryovxNoMinify")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
