@@ -14,9 +14,6 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
 class MainActivity : FlutterActivity() {
     private lateinit var vault: Vault
@@ -43,6 +40,7 @@ class MainActivity : FlutterActivity() {
     private var vaultError = false
     private var pendingExport: ByteArray? = null
     private var pendingImport: ByteArray? = null
+    private var pendingScan: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -257,7 +255,7 @@ class MainActivity : FlutterActivity() {
                             else {
                                 pendingExport = data
                                 val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-                                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "ryovx-backup.ryovx")
+                                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, "ryovx-backup.rac")
                                 external = true
                                 startActivityForResult(i, 11)
                                 r.success(mapOf("ok" to true))
@@ -339,12 +337,14 @@ class MainActivity : FlutterActivity() {
             }
             "scan" -> {
                 if (!open) { r.success(mapOf("ok" to false, "err" to "locked")); return }
-                val o = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).enableAutoZoom().build()
                 external = true
-                GmsBarcodeScanning.getClient(this, o).startScan()
-                    .addOnSuccessListener { b -> external = false; r.success(mapOf("ok" to true, "text" to (b.rawValue ?: ""))) }
-                    .addOnCanceledListener { external = false; r.success(mapOf("ok" to false, "err" to "cancel")) }
-                    .addOnFailureListener { e -> external = false; r.success(mapOf("ok" to false, "err" to "scanner")) }
+                pendingScan = r
+                startActivityForResult(
+                    Intent(this, ScannerActivity::class.java)
+                        .putExtra("hint", call.argument<String>("hint") ?: "")
+                        .putExtra("close", call.argument<String>("close") ?: ""),
+                    13
+                )
             }
             "setLock" -> {
                 val target = call.argument<String>("mode")
@@ -419,6 +419,14 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         external = false
+        if (requestCode == 13) {
+            val cb = pendingScan
+            pendingScan = null
+            val t = data?.getStringExtra("text")
+            if (resultCode == RESULT_OK && t != null) cb?.success(mapOf("ok" to true, "text" to t))
+            else cb?.success(mapOf("ok" to false, "err" to (if (data?.getStringExtra("err") == "cancel" || data == null) "cancel" else "scanner")))
+            return
+        }
         val uri = data?.data
         if (requestCode == 11) {
             val bytes = pendingExport
