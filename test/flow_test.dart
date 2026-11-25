@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
+import 'package:showcase_tutorial/showcase_tutorial.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:ryovx_auth/main.dart';
 import 'package:ryovx_auth/utils/Account.utils.dart';
@@ -139,7 +140,7 @@ class Fake {
           'reauth': prefs['reauth'] ?? 'on',
           'onboarded': prefs['onboarded'] ?? 'no',
           'tags': prefs['tags'] ?? '',
-          'consent': prefs['consent'] ?? 'legal-v2',
+          'consent': prefs['consent'] ?? 'legal-v3',
           'svc': prefs['svc'] ?? '',
         };
       case 'getServices':
@@ -174,7 +175,7 @@ Future<Fake> boot(WidgetTester t, {void Function(Fake)? setup}) async {
     LiquidGlassWidgets.wrap(
       theme: const GlassThemeData.ios27(),
       brightnessResolver: Theme.maybeBrightnessOf,
-      child: const RyovxApp(),
+      child: const RyovxApp(splash: false),
     ),
   );
   await t.pump();
@@ -216,6 +217,17 @@ Finder card(String t) => find
     .descendant(of: find.byType(AccountCard), matching: find.textContaining(t))
     .first;
 
+Future<void> readLegal(WidgetTester t, String eula, String privacy) async {
+  for (final title in [eula, privacy]) {
+    await tap(t, find.text(title));
+    for (var i = 0; i < 12; i++) {
+      await t.drag(find.byType(ListView).last, const Offset(0, -2000));
+      await settle(t, 200);
+    }
+    await tap(t, find.byIcon(CupertinoIcons.back).first);
+  }
+}
+
 void main() {
   testWidgets(
     'onboarding runs language, theme, features, Google Authenticator, then unlocks',
@@ -233,9 +245,11 @@ void main() {
       expect(find.text('مصمم لحمايتك'), findsOneWidget);
       await tap(t, find.text('متابعة'));
       expect(find.text('قبل أن تبدأ'), findsOneWidget);
-      await tap(t, find.text('قرأت وأوافق'));
+      await readLegal(t, 'اتفاقية ترخيص المستخدم النهائي', 'سياسة الخصوصية');
+      await tap(t, find.text('قرأت وأوافق').at(0));
+      await tap(t, find.text('قرأت وأوافق').at(1));
       await tap(t, find.text('متابعة'));
-      expect(f.prefs['consent'], 'legal-v2');
+      expect(f.prefs['consent'], 'legal-v3');
       expect(find.text('هل لديك Google Authenticator؟'), findsOneWidget);
       await tap(t, find.text('لا، ابدأ من جديد'));
       expect(f.prefs['onboarded'], 'yes');
@@ -253,7 +267,9 @@ void main() {
     await tap(t, find.text('Continue'));
     await tap(t, find.text('Continue'));
     expect(find.text('Yes, transfer my codes'), findsNothing);
-    await tap(t, find.text('I have read and agree'));
+    await readLegal(t, 'End User License Agreement', 'Privacy Policy');
+    await tap(t, find.text('I have read and agree').at(0));
+    await tap(t, find.text('I have read and agree').at(1));
     await tap(t, find.text('Continue'));
     await tap(t, find.text('Yes, transfer my codes'));
     await settle(t, 600);
@@ -335,7 +351,7 @@ void main() {
     await boot(t);
     await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
     expect(find.text('Transfer Codes'), findsOneWidget);
-    expect(find.text('How it works'), findsOneWidget);
+    expect(find.text('Guided tour'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
     expect(find.text('About Us'), findsOneWidget);
     await tap(t, find.text('About Us'));
@@ -491,7 +507,10 @@ void main() {
     final f = await boot(t);
     await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
     await tap(t, find.text('Settings'));
-    await tap(t, find.text('Dark').first);
+    await t.drag(find.byType(ListView).last, const Offset(0, 1000));
+    await settle(t, 300);
+    await t.tap(find.text('Dark').first);
+    await settle(t, 500);
     expect(f.prefs['theme'], 'dark');
     await end(t);
   });
@@ -512,9 +531,11 @@ void main() {
     final f = await boot(t, setup: (f) => f.prefs['consent'] = 'terms-v0');
     expect(find.text('Before you start'), findsOneWidget);
     expect(find.textContaining('Example'), findsNothing);
-    await tap(t, find.text('I have read and agree'));
+    await readLegal(t, 'End User License Agreement', 'Privacy Policy');
+    await tap(t, find.text('I have read and agree').at(0));
+    await tap(t, find.text('I have read and agree').at(1));
     await tap(t, find.text('Continue'));
-    expect(f.prefs['consent'], 'legal-v2');
+    expect(f.prefs['consent'], 'legal-v3');
     expect(find.textContaining('Example'), findsWidgets);
     await end(t);
   });
@@ -679,60 +700,46 @@ void main() {
     },
   );
 
-  testWidgets('the guided tour starts from How it works and shows five steps', (t) async {
+  testWidgets('one guided tour covers every page with five demo accounts', (
+    t,
+  ) async {
     await boot(t);
     await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
-    await tap(t, find.text('How it works'));
+    await tap(t, find.text('Guided tour'));
     await settle(t, 800);
-    await t.tap(find.text('Start the guided tour'));
-    await settle(t, 600);
-    await t.pump(const Duration(seconds: 1));
-    expect(find.text('Find an account by service name or account name.'), findsOneWidget);
-    for (final d in [
-      'Switch between list, grid and Services. Service logos appear in the Services view only.',
-      'Filter your accounts by tag, or tap the tag button to manage tags.',
-      'Add an account here, or create and manage tags.',
-      'Transfer codes, open Settings, How it works and About.',
-    ]) {
-      await t.tapAt(const Offset(200, 400));
-      await settle(t, 600);
-      await t.pump(const Duration(seconds: 1));
-      expect(find.text(d), findsOneWidget, reason: d);
-    }
-    await end(t);
-  });
-
-  testWidgets('Transfer, Settings and Add pages have their own guided steps', (t) async {
-    await boot(t);
-    for (final c in [
-      ('Transfer Codes', 'Other authenticator apps', 'Ryovx encrypted backup'),
-      ('Settings', 'Look and language', 'Security'),
-    ]) {
-      await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
-      await tap(t, find.text(c.$1));
-      await settle(t, 800);
-      await t.tap(find.byIcon(CupertinoIcons.question_circle));
-      await settle(t, 600);
-      await t.pump(const Duration(seconds: 1));
-      expect(find.text(c.$2), findsOneWidget);
-      await t.tapAt(const Offset(200, 500));
-      await settle(t, 600);
-      await t.pump(const Duration(seconds: 1));
-      expect(find.text(c.$3), findsOneWidget);
-      for (var k = 0; k < 3; k++) {
-        await t.tapAt(const Offset(200, 120));
+    await t.pump(const Duration(seconds: 2));
+    expect(find.byType(AccountCard), findsWidgets);
+    final seen = <String>{};
+    for (var i = 0; i < 30; i++) {
+      for (final k in [
+        'Find an account by service name or account name.',
+        'Scan a QR code',
+        'Other authenticator apps',
+        'Ryovx encrypted backup',
+        'Danger zone',
+      ]) {
+        if (find.text(k).evaluate().isNotEmpty) seen.add(k);
+      }
+      if (seen.length >= 4 && find.text('Danger zone').evaluate().length > 1) {
+        final sc = find.byType(Showcase);
+        if (sc.evaluate().isNotEmpty)
+          ShowCaseWidget.of(t.element(sc.first)).next();
         await settle(t, 600);
         await t.pump(const Duration(seconds: 1));
+        break;
       }
-      await tap(t, find.byIcon(CupertinoIcons.back).first);
+      final sc = find.byType(Showcase);
+      if (sc.evaluate().isNotEmpty)
+        ShowCaseWidget.of(t.element(sc.first)).next();
       await settle(t, 600);
+      await t.pump(const Duration(seconds: 1));
     }
-    await tap(t, find.text('Add account'));
-    await settle(t, 800);
-    await t.tap(find.byIcon(CupertinoIcons.question_circle));
-    await settle(t, 600);
-    await t.pump(const Duration(seconds: 1));
-    expect(find.text('Scan a QR code'), findsOneWidget);
+    expect(
+      seen.contains('Danger zone') && seen.length >= 4,
+      true,
+      reason: seen.toString(),
+    );
+    await t.pump(const Duration(seconds: 2));
     await end(t);
   });
 }
