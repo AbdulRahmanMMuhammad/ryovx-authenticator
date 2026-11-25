@@ -1,13 +1,16 @@
 import 'dart:async';
 
+import 'package:animations/animations.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_physics/flutter_physics.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'page.dart';
 import 'utils/Glass.utils.dart';
+import 'utils/Splash.utils.dart';
 import 'utils/Vm.utils.dart';
 
 Future<void> main() async {
@@ -35,7 +38,12 @@ ThemeData _theme(Brightness b) {
     scaffoldBackgroundColor: Colors.transparent,
     splashFactory: NoSplash.splashFactory,
     pageTransitionsTheme: const PageTransitionsTheme(
-      builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder()},
+      builders: {
+        TargetPlatform.android: SharedAxisPageTransitionsBuilder(
+          transitionType: SharedAxisTransitionType.horizontal,
+          fillColor: Colors.transparent,
+        ),
+      },
     ),
     textTheme: Typography.material2021().black.apply(
       fontFamilyFallback: const ['NotoSansArabic', 'NotoSansJP'],
@@ -46,7 +54,8 @@ ThemeData _theme(Brightness b) {
 }
 
 class RyovxApp extends StatefulWidget {
-  const RyovxApp({super.key});
+  final bool splash;
+  const RyovxApp({super.key, this.splash = true});
 
   @override
   State<RyovxApp> createState() => _RyovxAppState();
@@ -55,11 +64,22 @@ class RyovxApp extends StatefulWidget {
 class _RyovxAppState extends State<RyovxApp> {
   final vm = Vm();
   late final AppLifecycleListener _life;
+  SplashData? _splash;
+  late bool _splashDone = !widget.splash;
 
   @override
   void initState() {
     super.initState();
     vm.init();
+    if (widget.splash) {
+      SplashData.load().then((d) {
+        if (mounted) setState(() => _splash = d);
+      });
+    }
+    vm.addListener(() {
+      WidgetsBinding.instance.addPostFrameCallback((_) => syncLockOverlay(vm));
+      WidgetsBinding.instance.scheduleFrame();
+    });
     _life = AppLifecycleListener(
       onResume: () {
         if (vm.locked && vm.onboarded == 'yes' && !vm.pwMode) vm.unlock();
@@ -80,6 +100,7 @@ class _RyovxAppState extends State<RyovxApp> {
       listenable: vm,
       builder: (context, _) => MaterialApp(
         navigatorKey: vm.navKey,
+        navigatorObservers: [vm.tracker],
         debugShowCheckedModeBanner: false,
         title: 'Ryovx Authenticator',
         locale: vm.locale,
@@ -117,6 +138,18 @@ class _RyovxAppState extends State<RyovxApp> {
               children: [
                 child!,
                 Positioned(left: 16, right: 16, bottom: 24, child: _Toast(vm)),
+                if (!_splashDone)
+                  Positioned.fill(
+                    child: _splash == null || !vm.ready
+                        ? const ColoredBox(color: Color(0xFF0B1220))
+                        : RyovxSplash(
+                            data: _splash!,
+                            animate: vm.anim != 'off',
+                            onDone: () {
+                              if (mounted) setState(() => _splashDone = true);
+                            },
+                          ),
+                  ),
               ],
             ),
           );
@@ -134,9 +167,12 @@ class _Toast extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = vm.message;
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 280),
-      switchInCurve: Curves.easeOutBack,
+    return ASwitcher(
+      duration: const Duration(milliseconds: 320),
+      physics: Spring.withBounce(
+        duration: const Duration(milliseconds: 320),
+        bounce: 0.2,
+      ),
       transitionBuilder: (c, a) => FadeTransition(
         opacity: a,
         child: SlideTransition(
