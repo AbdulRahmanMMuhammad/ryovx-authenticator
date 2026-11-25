@@ -1,6 +1,6 @@
 # Ryovx Authenticator
 
-Authenticator app for Android (codes are generated on the device), built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese, Chinese, Russian. Status: test build 0.4.0-test (build 13, versionCode 2013), not independently audited, not run on a device yet, not for real accounts.
+Authenticator app for Android (codes are generated on the device), built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese, Chinese, Russian. Status: test build 0.5.0-test (build 17, versionCode 2017), not independently audited, not run on a device yet, not for real accounts.
 
 ## Features
 - TOTP (SHA-1, SHA-256, SHA-512, 5 to 10 digits, custom period) and HOTP with a next-code button. Steam accounts that were imported keep working, but Steam cannot be created.
@@ -44,7 +44,7 @@ Not run on a device. Arabic, Japanese, Chinese and Russian text is machine-writt
 
 Consent versioning: the accepted policy version is stored (currently eula-v1). If it differs from the version in the app, a consent screen is shown again before the app opens.
 
-Brand assets: the logo is stored as a text alpha mask in tools/logo_mask.b64. Run `python3 tools/gen_assets.py` (needs Pillow) to regenerate assets/logo.png and the launcher icons (drawable-nodpi foreground and the mipmap PNGs) before building. The script is deterministic.
+Brand assets: the mark (turquoise refresh arrow with three stars) is drawn by code in tools/gen_assets.py. Run `python3 tools/gen_assets.py` (needs Pillow) to regenerate assets/logo.png, the adaptive, round, monochrome and notification icons before building. The script is deterministic.
 
 Backups and transfer files use the .rac extension (Ryovx Authenticator Codes). Import accepts any file name.
 
