@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 
 import 'About.page.dart';
 import 'Add.page.dart';
-import 'How.page.dart';
 import 'Settings.page.dart';
 import 'Transfer.page.dart';
 import 'Base.page.dart';
@@ -146,10 +145,33 @@ class _HomeState extends BasePageState<Home> {
                           l.t('m_transfer'),
                           () => TransferPage(vm: vm),
                         ),
-                        item(
-                          CupertinoIcons.question_circle,
-                          l.t('m_how'),
-                          () => HowPage(vm: vm),
+                        Press(
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            vm.requestTour();
+                          },
+                          child: SizedBox(
+                            height: 54,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  CupertinoIcons.question_circle,
+                                  color: accentFg,
+                                  size: 24,
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Text(
+                                    l.t('m_how'),
+                                    style: const TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                         item(
                           CupertinoIcons.gear_alt,
@@ -322,7 +344,9 @@ class _HomeState extends BasePageState<Home> {
         if (vm.tourPending) {
           vm.tourPending = false;
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted) Tour.start(context);
+            if (!context.mounted) return;
+            Tour.begin(vm);
+            Tour.startHome(context);
           });
         }
         final children = <Widget>[];
@@ -496,7 +520,19 @@ class _HomeState extends BasePageState<Home> {
                 children.add(
                   Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: card(list[i]),
+                    child: i == 0
+                        ? Tour.step(
+                            Tour.card,
+                            l.page('tour'),
+                            'tour_card',
+                            card(list[i]),
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.all(
+                                Radius.circular(26),
+                              ),
+                            ),
+                          )
+                        : card(list[i]),
                   ),
                 );
               }
