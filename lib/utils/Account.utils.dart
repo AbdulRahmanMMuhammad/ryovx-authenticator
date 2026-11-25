@@ -22,7 +22,14 @@ class AccountCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: ListenableBuilder(
+      listenable: vm.tickN,
+      builder: (context, _) => _inner(context),
+    ),
+  );
+
+  Widget _inner(BuildContext context) {
     final ci = vm.codes[item.id];
     final code = ci?.code ?? '';
     final hotp = item.type == 'hotp';
@@ -328,6 +335,11 @@ class _DetailSheetState extends State<DetailSheet> {
                 showServiceSettings(host, vm, widget.item.title);
               }, primary: false),
               const SizedBox(height: 10),
+              GButton(l.t('edit_acc'), () {
+                nav.pop();
+                showEditAccount(host, vm, widget.item);
+              }, primary: false),
+              const SizedBox(height: 10),
               GButton(l.t('tags'), () {
                 nav.pop();
                 showTags(host, vm, [widget.item.id], current: widget.item.tags);
@@ -477,6 +489,92 @@ class _TagSheetState extends State<TagSheet> {
                 }),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> showEditAccount(BuildContext context, Vm vm, Item item) {
+  return showModalBottomSheet(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (_) => EditAccountSheet(vm: vm, item: item),
+  );
+}
+
+class EditAccountSheet extends StatefulWidget {
+  final Vm vm;
+  final Item item;
+  const EditAccountSheet({super.key, required this.vm, required this.item});
+
+  @override
+  State<EditAccountSheet> createState() => _EditAccountSheetState();
+}
+
+class _EditAccountSheetState extends State<EditAccountSheet> {
+  late final issuer = TextEditingController(text: widget.item.issuer);
+  late final name = TextEditingController(text: widget.item.name);
+  bool busy = false;
+
+  @override
+  void dispose() {
+    issuer.dispose();
+    name.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    final vm = widget.vm;
+    if (name.text.trim().isEmpty) return;
+    final nav = Navigator.of(context);
+    setState(() => busy = true);
+    final e = await vm.updateAccount(widget.item.id, issuer.text, name.text);
+    if (e != null) vm.say(e);
+    nav.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.vm.l;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        14,
+        0,
+        14,
+        14 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Glass(
+        radius: 34,
+        padding: const EdgeInsets.all(22),
+        child: Material(
+          color: Colors.transparent,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l.t('edit_title'),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 16),
+              GField(l.t('acc_issuer'), issuer),
+              const SizedBox(height: 12),
+              GField(l.t('acc_name'), name),
+              const SizedBox(height: 16),
+              GButton(l.t('save'), busy ? null : save),
+              const SizedBox(height: 10),
+              GButton(
+                l.t('cancel'),
+                () => Navigator.of(context).pop(),
+                primary: false,
+              ),
+            ],
           ),
         ),
       ),
