@@ -80,7 +80,10 @@ class Vault(context: Context, var auth: Boolean = true) {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, raw, 0, 12))
         c.updateAAD(aad)
-        return Codec.fromJson(c.doFinal(raw, 12, raw.size - 12))
+        val plain = c.doFinal(raw, 12, raw.size - 12)
+        val list = Codec.fromJson(plain)
+        Codec.services = Codec.servicesOf(plain)
+        return list
     }
 
         fun save(list: List<Account>) {
