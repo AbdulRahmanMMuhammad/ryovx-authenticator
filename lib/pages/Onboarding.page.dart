@@ -81,45 +81,46 @@ class _OnboardingState extends BasePageState<Onboarding> {
   }
 
   Widget _body(String title, String? sub, Widget child, {bool edge = false}) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.w800,
+    return SafeArea(
+      minimum: const EdgeInsets.symmetric(vertical: 8),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(top: 8, bottom: 120),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),
-          ),
-          if (sub != null)
+            if (sub != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, left: 16, right: 16),
+                child: Text(
+                  sub,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Theme.of(context).hintColor,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 20),
             Padding(
-              padding: const EdgeInsets.only(top: 8, left: 16, right: 16),
-              child: Text(
-                sub,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: Theme.of(context).hintColor,
-                ),
-              ),
+              padding: EdgeInsets.symmetric(horizontal: edge ? 12 : 16),
+              child: child,
             ),
-          const SizedBox(height: 20),
-          edge
-              ? child
-              : Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: child,
-                ),
-        ],
+          ],
+        ),
       ),
     );
   }
