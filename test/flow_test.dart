@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:ryovx_auth/brands.dart';
+import 'package:ryovx_auth/browse.dart';
 import 'package:ryovx_auth/glass.dart';
 import 'package:ryovx_auth/home.dart';
 import 'package:ryovx_auth/main.dart';
@@ -17,6 +19,7 @@ class Fake {
   String addResult = 'ok';
   String scanText = 'otpauth://totp/Svc:me?secret=JBSWY3DPEHPK3PXP&issuer=Svc';
   String pwUnlock = 'rightpassword';
+  String svcStore = '';
   final calls = <String>[];
   final args = <String, Map>{};
   var accts = <Map<String, dynamic>>[
@@ -134,7 +137,13 @@ class Fake {
           'onboarded': prefs['onboarded'] ?? 'no',
           'tags': prefs['tags'] ?? '',
           'consent': prefs['consent'] ?? 'eula-v1',
+          'svc': prefs['svc'] ?? '',
         };
+      case 'getServices':
+        return {'ok': true, 'svc': svcStore};
+      case 'setServices':
+        svcStore = m.arguments['svc'] as String;
+        return {'ok': true};
       case 'setPref':
         prefs[m.arguments['key']] = m.arguments['value'];
         return true;
@@ -190,8 +199,9 @@ Future<void> tap(WidgetTester t, Finder f) async {
   await settle(t, 500);
 }
 
-Finder card(String t) =>
-    find.descendant(of: find.byType(AccountCard), matching: find.text(t)).first;
+Finder card(String t) => find
+    .descendant(of: find.byType(AccountCard), matching: find.textContaining(t))
+    .first;
 
 void main() {
   testWidgets(
@@ -243,7 +253,7 @@ void main() {
     t,
   ) async {
     final f = await boot(t);
-    expect(find.text('Example'), findsWidgets);
+    expect(find.textContaining('Example'), findsWidgets);
     expect(find.text('492 039'), findsWidgets);
     await t.tap(find.text('287 082'));
     await t.pump();
@@ -269,34 +279,34 @@ void main() {
     await boot(t);
     await t.enterText(find.byType(TextField), 'acme');
     await settle(t, 400);
-    expect(find.text('Acme Cloud'), findsWidgets);
+    expect(find.textContaining('Acme Cloud'), findsWidgets);
     expect(find.text('alice@example.com'), findsNothing);
     await t.enterText(find.byType(TextField), '');
     await settle(t, 400);
     await tap(t, find.widgetWithText(Press, 'Work').first);
-    expect(find.text('Example'), findsWidgets);
-    expect(find.text('Acme Cloud'), findsNothing);
+    expect(find.textContaining('Example'), findsWidgets);
+    expect(find.textContaining('Acme Cloud'), findsNothing);
     await tap(t, find.widgetWithText(Press, 'Work').first);
-    expect(find.text('Acme Cloud'), findsWidgets);
+    expect(find.textContaining('Acme Cloud'), findsWidgets);
     await end(t);
   });
 
   testWidgets('grid and service views and tag manager', (t) async {
     await boot(t);
     await tap(t, find.byIcon(CupertinoIcons.square_grid_2x2));
-    expect(find.text('Acme Cloud'), findsWidgets);
+    expect(find.textContaining('Acme Cloud'), findsWidgets);
     await tap(t, find.byIcon(CupertinoIcons.folder));
     expect(find.text('alice@example.com'), findsNothing);
     expect(find.textContaining('1 account'), findsWidgets);
-    await tap(t, find.text('Acme Cloud'));
-    expect(find.text('bob'), findsOneWidget);
-    expect(find.text('Example'), findsNothing);
+    await tap(t, find.textContaining('Acme Cloud'));
+    expect(find.textContaining('bob'), findsOneWidget);
+    expect(find.textContaining('Example'), findsNothing);
     await tap(t, find.byIcon(CupertinoIcons.list_bullet));
     await t.drag(find.byType(ListView).first, const Offset(0, 800));
     await settle(t, 300);
     await t.enterText(find.byType(TextField), 'alice');
     await settle(t, 400);
-    expect(find.text('alice@example.com'), findsOneWidget);
+    expect(find.textContaining('alice@example.com'), findsOneWidget);
     await t.drag(find.byType(ListView).first, const Offset(0, 800));
     await settle(t, 300);
     await t.enterText(find.byType(TextField), '');
@@ -436,7 +446,7 @@ void main() {
       expect(find.text('Wrong password.'), findsOneWidget);
       await t.enterText(find.byType(TextField), 'rightpassword');
       await tap(t, find.text('Unlock'));
-      expect(find.text('Example'), findsWidgets);
+      expect(find.textContaining('Example'), findsWidgets);
       await end(t);
     },
   );
@@ -480,7 +490,7 @@ void main() {
       await native('locked', null);
       await settle(t, 900);
       expect(find.text('Locked'), findsOneWidget);
-      expect(find.text('Example'), findsNothing);
+      expect(find.textContaining('Example'), findsNothing);
       await end(t);
     },
   );
@@ -488,11 +498,11 @@ void main() {
   testWidgets('an outdated policy version asks for consent again', (t) async {
     final f = await boot(t, setup: (f) => f.prefs['consent'] = 'terms-v0');
     expect(find.text('Before you start'), findsOneWidget);
-    expect(find.text('Example'), findsNothing);
+    expect(find.textContaining('Example'), findsNothing);
     await tap(t, find.text('I have read and agree'));
     await tap(t, find.text('Continue'));
     expect(f.prefs['consent'], 'eula-v1');
-    expect(find.text('Example'), findsWidgets);
+    expect(find.textContaining('Example'), findsWidgets);
     await end(t);
   });
 
@@ -521,7 +531,7 @@ void main() {
     final f = await boot(t, setup: (f) => f.secure = false);
     await tap(t, find.text('Continue without a lock'));
     expect(f.prefs['lock'], 'none');
-    expect(find.text('Example'), findsWidgets);
+    expect(find.textContaining('Example'), findsWidgets);
     await end(t);
   });
 
@@ -533,6 +543,74 @@ void main() {
       await tap(t, find.text('Settings'));
       await tap(t, find.text('No lock'));
       expect(f.args['setLock']!['mode'], 'none');
+      await end(t);
+    },
+  );
+
+  test('brand matching uses whole words and keeps unknown names plain', () {
+    expect(brandFor('GitHub')?.$1, 'github');
+    expect(brandFor('Google Workspace')?.$1, 'google');
+    expect(brandFor('Twitter')?.$1, 'x');
+    expect(brandFor('Githubber'), null);
+    expect(brandFor('My Bank'), null);
+    expect(brandFor(''), null);
+  });
+
+  testWidgets('old data without service records still opens and lists', (
+    t,
+  ) async {
+    final f = await boot(t);
+    expect(f.prefs.containsKey('svc'), false);
+    await end(t);
+  });
+
+  testWidgets('a saved service record is stored with its description', (
+    t,
+  ) async {
+    final f = await boot(t);
+    await tap(t, find.byIcon(CupertinoIcons.add_circled_solid));
+    await tap(t, find.text('Add service'));
+    final fs = find.descendant(
+      of: find.byType(ServiceEditor),
+      matching: find.byType(TextField),
+    );
+    await t.enterText(fs.first, 'Acme Mail');
+    await t.enterText(fs.last, 'Work inbox');
+    await tap(t, find.text('Save'));
+    expect(f.svcStore, contains('Acme Mail'));
+    expect(f.svcStore, contains('Work inbox'));
+    expect(f.prefs.containsKey('svc'), false);
+    await end(t);
+  });
+
+  testWidgets(
+    'a plaintext svc pref from build 8 moves into the vault and is cleared',
+    (t) async {
+      final f = await boot(
+        t,
+        setup: (f) =>
+            f.prefs['svc'] = '{"old one":{"n":"Old One","d":"kept","l":""}}',
+      );
+      expect(f.svcStore, contains('Old One'));
+      expect(f.prefs['svc'], '');
+      await end(t);
+    },
+  );
+
+  testWidgets(
+    'migration merges missing plaintext services into a non-empty vault',
+    (t) async {
+      final f = await boot(
+        t,
+        setup: (f) {
+          f.svcStore = '{"kept":{"n":"Kept","d":"vault","l":""}}';
+          f.prefs['svc'] = '{"kept":{"n":"Kept","d":"old","l":""},"extra":{"n":"Extra","d":"x","l":""}}';
+        },
+      );
+      expect(f.svcStore, contains('Extra'));
+      expect(f.svcStore, contains('vault'));
+      expect(f.svcStore.contains('"old"'), false);
+      expect(f.prefs['svc'], '');
       await end(t);
     },
   );
