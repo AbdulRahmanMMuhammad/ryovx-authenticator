@@ -104,7 +104,7 @@ class _HomeState extends BasePageState<Home> {
             push(context, page());
           },
           child: SizedBox(
-            height: 54,
+            height: 48,
             child: Row(
               children: [
                 Icon(i, color: accentFg, size: 24),
@@ -151,7 +151,7 @@ class _HomeState extends BasePageState<Home> {
                             vm.requestTour();
                           },
                           child: SizedBox(
-                            height: 54,
+                            height: 48,
                             child: Row(
                               children: [
                                 Icon(
