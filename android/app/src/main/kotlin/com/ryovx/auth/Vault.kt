@@ -58,7 +58,7 @@ class Vault(context: Context, var auth: Boolean = true) {
             return g.generateKey()
         }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            try { gen(true) } catch (e: java.security.ProviderException) { gen(false) }
+            try { gen(true) } catch (e: Exception) { dropKey(auth); gen(false) }
         } else gen(false)
     }
 
