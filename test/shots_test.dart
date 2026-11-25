@@ -4,7 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ryovx_auth/main.dart';
+import 'package:ryovx_auth/browse.dart';
 
 import 'flow_test.dart' as ft;
 
@@ -100,6 +100,46 @@ void main() {
     await ft.tap(t, find.textContaining('Export  ·  All accounts').first);
     await shot(t, '14_qr_export');
     f0.accts = [];
+    await ft.end(t);
+  });
+  testWidgets('en brand icons and add service', (t) async {
+    await ft.boot(
+      t,
+      setup: (f) {
+        f.prefs['theme'] = 'dark';
+        f.svcStore = '{"acme books":{"n":"Acme Books","d":"Accounting for the studio","l":""}}';
+        f.accts = [
+          for (final e in [
+            ['GitHub', 'dev@example.com'],
+            ['Google', 'me@example.com'],
+            ['Microsoft', 'work@example.com'],
+            ['Steam', 'player1'],
+            ['Spotify', 'family'],
+            ['Binance', 'trader'],
+            ['Local Bank', 'saver'],
+          ])
+            {
+              'id': e[0],
+              'issuer': e[0],
+              'name': e[1],
+              'type': 'totp',
+              'tags': [],
+            },
+        ];
+      },
+    );
+    await shot(t, '20_brand_list');
+    await ft.tap(t, find.byIcon(CupertinoIcons.folder));
+    await shot(t, '21_brand_services');
+    await ft.tap(t, find.byIcon(CupertinoIcons.add_circled_solid));
+    await ft.tap(t, find.text('Add service'));
+    final fs = find.descendant(
+      of: find.byType(ServiceEditor),
+      matching: find.byType(TextField),
+    );
+    await t.enterText(fs.first, 'Notion');
+    await t.enterText(fs.last, 'Team notes');
+    await shot(t, '22_add_service');
     await ft.end(t);
   });
   testWidgets('en light pages', (t) async {
@@ -208,7 +248,10 @@ void main() {
     await ft.end(t);
   });
   testWidgets('zh ru and tutorial', (t) async {
-    for (final c in [('zh', '关于我们', '使用说明'), ('ru', 'О нас', 'Как это работает')]) {
+    for (final c in [
+      ('zh', '关于我们', '使用说明'),
+      ('ru', 'О нас', 'Как это работает'),
+    ]) {
       await ft.boot(
         t,
         setup: (f) {
