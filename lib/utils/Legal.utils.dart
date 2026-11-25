@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'Glass.utils.dart';
 import 'Shared.utils.dart';
@@ -9,44 +10,6 @@ import 'Vm.utils.dart';
 const legalVersion = 'legal-v3';
 List<(String, String, bool)> legalText(String kind, String code) =>
     legalData['$kind-$code'] ?? legalData['$kind-en']!;
-List<Widget> legalBody(BuildContext context, Vm vm, String kind) {
-  final t = legalText(kind, vm.code);
-  final out = <Widget>[];
-  for (final e in t) {
-    final head = e.$3;
-    if (e.$1.isNotEmpty) {
-      out.add(
-        Padding(
-          padding: EdgeInsets.only(top: head ? 18 : 10, bottom: 4),
-          child: Text(
-            e.$1,
-            style: TextStyle(
-              fontSize: head ? 22 : 16,
-              fontWeight: head ? FontWeight.w800 : FontWeight.w700,
-              color: head ? accentFg : null,
-            ),
-          ),
-        ),
-      );
-    }
-    if (e.$2.isNotEmpty) {
-      out.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: 4),
-          child: Text(
-            e.$2,
-            style: TextStyle(
-              fontSize: 14.5,
-              height: 1.45,
-              color: Theme.of(context).hintColor,
-            ),
-          ),
-        ),
-      );
-    }
-  }
-  return out;
-}
 
 class LegalDocPage extends StatefulWidget {
   final Vm vm;
@@ -66,9 +29,10 @@ class LegalDocPage extends StatefulWidget {
 class _LegalDocPageState extends State<LegalDocPage> {
   final sc = ScrollController();
   bool fired = false;
+  bool lastBuilt = false;
 
   void _check() {
-    if (fired || !sc.hasClients || widget.onRead == null) return;
+    if (fired || !lastBuilt || !sc.hasClients || widget.onRead == null) return;
     final p = sc.position;
     if (p.pixels >= p.maxScrollExtent - 24) {
       fired = true;
@@ -93,18 +57,79 @@ class _LegalDocPageState extends State<LegalDocPage> {
   Widget build(BuildContext context) {
     final vm = widget.vm;
     final lp = vm.l.page('legal');
-    return GPage(
-      controller: sc,
-      title: lp.t(widget.kind == 'eula' ? 'eula_title' : 'privacy_title'),
-      backLabel: vm.l.t('back'),
-      children: [
-        Glass(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: legalBody(context, vm, widget.kind),
-          ),
+    final items = legalText(widget.kind, vm.code);
+    final hint = Theme.of(context).hintColor;
+    return GlassScaffold(
+      background: const Backdrop(child: SizedBox.expand()),
+      appBar: GlassAppBar(
+        leading: GlassIconButton(
+          icon: Icon(CupertinoIcons.back, color: accentFg),
+          semanticLabel: vm.l.t('back'),
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
-      ],
+      ),
+      body: SafeArea(
+        minimum: const EdgeInsets.only(bottom: 12),
+        child: ListView.builder(
+          controller: sc,
+          padding: const EdgeInsets.fromLTRB(24, 56, 24, 28),
+          itemCount: items.length + 1,
+          itemBuilder: (context, i) {
+            if (i == 0) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    lp.t(
+                      widget.kind == 'eula' ? 'eula_title' : 'privacy_title',
+                    ),
+                    style: const TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              );
+            }
+            if (i == items.length) {
+              lastBuilt = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+            }
+            final e = items[i - 1];
+            final head = e.$3;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (e.$1.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.only(top: head ? 18 : 10, bottom: 4),
+                    child: Text(
+                      e.$1,
+                      style: TextStyle(
+                        fontSize: head ? 22 : 16,
+                        fontWeight: head ? FontWeight.w800 : FontWeight.w700,
+                        color: head ? accentFg : null,
+                      ),
+                    ),
+                  ),
+                if (e.$2.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      e.$2,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        height: 1.45,
+                        color: hint,
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }
