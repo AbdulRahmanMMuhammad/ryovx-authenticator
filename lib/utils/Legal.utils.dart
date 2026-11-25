@@ -1,12 +1,12 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-import '../pages/Base.page.dart';
 import 'Glass.utils.dart';
 import 'Shared.utils.dart';
 import 'LegalData.utils.dart';
 import 'Vm.utils.dart';
 
-const legalVersion = 'legal-v2';
+const legalVersion = 'legal-v3';
 List<(String, String, bool)> legalText(String kind, String code) =>
     legalData['$kind-$code'] ?? legalData['$kind-en']!;
 List<Widget> legalBody(BuildContext context, Vm vm, String kind) {
@@ -48,25 +48,185 @@ List<Widget> legalBody(BuildContext context, Vm vm, String kind) {
   return out;
 }
 
-class LegalDocPage extends BasePage {
+class LegalDocPage extends StatefulWidget {
+  final Vm vm;
   final String kind;
-  const LegalDocPage({super.key, required super.vm, required this.kind});
+  final VoidCallback? onRead;
+  const LegalDocPage({
+    super.key,
+    required this.vm,
+    required this.kind,
+    this.onRead,
+  });
 
   @override
-  String get pageName => 'legal';
+  State<LegalDocPage> createState() => _LegalDocPageState();
+}
+
+class _LegalDocPageState extends State<LegalDocPage> {
+  final sc = ScrollController();
+  bool fired = false;
+
+  void _check() {
+    if (fired || !sc.hasClients || widget.onRead == null) return;
+    final p = sc.position;
+    if (p.pixels >= p.maxScrollExtent - 24) {
+      fired = true;
+      widget.onRead!();
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    sc.addListener(_check);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void dispose() {
+    sc.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return page(
-      context,
-      title: lp.t(kind == 'eula' ? 'eula_title' : 'privacy_title'),
+    final vm = widget.vm;
+    final lp = vm.l.page('legal');
+    return GPage(
+      controller: sc,
+      title: lp.t(widget.kind == 'eula' ? 'eula_title' : 'privacy_title'),
+      backLabel: vm.l.t('back'),
       children: [
         Glass(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: legalBody(context, vm, kind),
+            children: legalBody(context, vm, widget.kind),
           ),
         ),
+      ],
+    );
+  }
+}
+
+class LegalAccept extends StatefulWidget {
+  final Vm vm;
+  final ValueChanged<bool> onChanged;
+  const LegalAccept({super.key, required this.vm, required this.onChanged});
+
+  @override
+  State<LegalAccept> createState() => _LegalAcceptState();
+}
+
+class _LegalAcceptState extends State<LegalAccept> {
+  final read = <String>{};
+  final agreed = <String>{};
+
+  Widget _card(String kind) {
+    final vm = widget.vm;
+    final l = vm.l;
+    final lp = l.page('legal');
+    final done = read.contains(kind);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Press(
+        onTap: () => push(
+          context,
+          LegalDocPage(
+            vm: vm,
+            kind: kind,
+            onRead: () {
+              if (mounted) setState(() => read.add(kind));
+            },
+          ),
+        ),
+        child: Glass(
+          padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 16, 16),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    kind == 'eula'
+                        ? CupertinoIcons.doc_text_fill
+                        : CupertinoIcons.lock_shield_fill,
+                    color: accentFg,
+                    size: 32,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          lp.t(kind == 'eula' ? 'eula_title' : 'privacy_title'),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          done ? l.t('legal_done') : l.t('legal_tap'),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Theme.of(context).hintColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    done
+                        ? CupertinoIcons.checkmark_circle_fill
+                        : CupertinoIcons.chevron_forward,
+                    color: done ? accentFg : Theme.of(context).hintColor,
+                    size: 26,
+                  ),
+                ],
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: agreed.contains(kind) && done,
+                activeColor: accent,
+                title: Text(l.t('ob_agree')),
+                onChanged: done
+                    ? (v) {
+                        setState(() {
+                          v == true ? agreed.add(kind) : agreed.remove(kind);
+                        });
+                        widget.onChanged(agreed.length == 2);
+                      }
+                    : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.vm.l;
+    final ok = read.length == 2;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _card('eula'),
+        _card('privacy'),
+        if (!ok)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              l.t('legal_need'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: Theme.of(context).hintColor,
+              ),
+            ),
+          ),
       ],
     );
   }
