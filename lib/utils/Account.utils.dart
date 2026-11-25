@@ -123,7 +123,7 @@ class AccountCard extends StatelessWidget {
                                 groupOf(code),
                                 key: ValueKey(code),
                                 style: TextStyle(
-                                  fontSize: 36,
+                                  fontSize: 32,
                                   fontWeight: FontWeight.w700,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
