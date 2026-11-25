@@ -26,6 +26,7 @@ class _OnboardingState extends BasePageState<Onboarding> {
 
   Future<void> finish(bool transfer) async {
     vm.openTransfer = transfer;
+    await vm.setPref('consent', legalVersion);
     await vm.setPref('onboarded', 'yes');
     await vm.unlock();
   }
@@ -64,21 +65,14 @@ class _OnboardingState extends BasePageState<Onboarding> {
   }
 
   Widget _legalBody(BuildContext context) {
-    final l = vm.l;
     return StatefulBuilder(
       builder: (context, set) => Column(
         children: [
-          legalLinks(context, vm),
-          const SizedBox(height: 8),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: agreed,
-            activeColor: accent,
-            title: Text(l.t('ob_agree')),
+          LegalAccept(
+            vm: vm,
             onChanged: (v) {
               set(() {});
-              setState(() => agreed = v == true);
+              setState(() => agreed = v);
             },
           ),
         ],
@@ -86,7 +80,7 @@ class _OnboardingState extends BasePageState<Onboarding> {
     );
   }
 
-  Widget _body(String title, String? sub, Widget child) {
+  Widget _body(String title, String? sub, Widget child, {bool edge = false}) {
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
@@ -94,15 +88,21 @@ class _OnboardingState extends BasePageState<Onboarding> {
         children: [
           Semantics(
             header: true,
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ),
           if (sub != null)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: 8, left: 16, right: 16),
               child: Text(
                 sub,
                 textAlign: TextAlign.center,
@@ -113,7 +113,12 @@ class _OnboardingState extends BasePageState<Onboarding> {
               ),
             ),
           const SizedBox(height: 20),
-          child,
+          edge
+              ? child
+              : Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: child,
+                ),
         ],
       ),
     );
@@ -128,7 +133,10 @@ class _OnboardingState extends BasePageState<Onboarding> {
       brightness: dark ? Brightness.dark : Brightness.light,
     );
     return OnboardingView(
-      theme: base.copyWith(accentColor: accent),
+      theme: base.copyWith(
+        accentColor: accent,
+        contentPadding: EdgeInsets.zero,
+      ),
       style: OnboardingStyle.liquidGlass,
       controller: ctrl,
       showSkip: false,
@@ -149,15 +157,22 @@ class _OnboardingState extends BasePageState<Onboarding> {
           contentBuilder: (_) => _body(l.t('ob_feat_title'), null, _features()),
         ),
         OnboardingPage(
-          contentBuilder: (c) =>
-              _body(l.t('ob_legal_title'), l.t('ob_legal_sub'), _legalBody(c)),
+          contentBuilder: (c) => _body(
+            l.t('ob_legal_title'),
+            l.t('ob_legal_sub'),
+            _legalBody(c),
+            edge: true,
+          ),
         ),
         OnboardingPage(
-          title: l.t('ob_ga_title'),
-          description: l.t('ob_ga_sub'),
-          media: const OnboardingMedia.icon(
-            CupertinoIcons.arrow_right_arrow_left_circle_fill,
-            glyphSize: 96,
+          contentBuilder: (_) => _body(
+            l.t('ob_ga_title'),
+            l.t('ob_ga_sub'),
+            Icon(
+              CupertinoIcons.arrow_right_arrow_left_circle_fill,
+              size: 96,
+              color: accentFg,
+            ),
           ),
         ),
       ],
