@@ -104,6 +104,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.2"
+  liquid_glass_widgets:
+    dependency: "direct main"
+    description:
+      name: liquid_glass_widgets
+      sha256: "639a658ef65fc976d81eab6a19106a6b226876c6d5f4b0ef1a19d067bb831e7a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.21.0"
   listen:
     dependency: transitive
     description:
@@ -136,6 +144,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.0"
+  onboarding_view:
+    dependency: "direct main"
+    description:
+      name: onboarding_view
+      sha256: c0fc55c4cc094effebdde9b2a65ac5ceae140a306d10ded3867492a56c4efe1b
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.0.1"
   path:
     dependency: transitive
     description:
@@ -160,6 +176,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.0"
+  showcase_tutorial:
+    dependency: "direct main"
+    description:
+      name: showcase_tutorial
+      sha256: "42141fcbee14260819b4f5a61cfa165dd435a94ca1946639822bc11e132986b3"
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.15.1"
   sky_engine:
     dependency: transitive
     description: flutter
@@ -231,4 +255,4 @@ packages:
     version: "15.4.0"
 sdks:
   dart: ">=3.14.0 <4.0.0"
-  flutter: ">=3.18.0-18.0.pre.54"
+  flutter: ">=3.41.0"
