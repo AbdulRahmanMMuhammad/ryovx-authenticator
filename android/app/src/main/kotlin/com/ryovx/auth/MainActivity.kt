@@ -432,7 +432,7 @@ class MainActivity : FlutterActivity() {
                     else cb(true)
                 }
                 authed { ok ->
-                    if (!ok) { np.fill('0'); r.success(mapOf("ok" to false, "err" to gate.lastError)); return@authed }
+                    if (!ok) { np.fill('0'); r.success(mapOf("ok" to false, "err" to (gate.lastError ?: "canceled"))); return@authed }
                     Thread {
                         val err = try {
                             if (target == "password") {
@@ -450,7 +450,7 @@ class MainActivity : FlutterActivity() {
                             null
                         } catch (e: Exception) {
                             vault.auth = prev == "device"
-                            if (prefs().getString("lock", "device") != target) "save" else null
+                            if (prefs().getString("lock", "device") != target) "save:" + e.javaClass.simpleName else null
                         }
                         np.fill('0')
                         runOnUiThread { r.success(mapOf("ok" to (err == null), "err" to err)) }
