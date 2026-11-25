@@ -121,6 +121,15 @@ class MainActivity : FlutterActivity() {
     private fun pick(ids: List<String>?): List<Account> =
         if (ids == null || ids.isEmpty()) accounts else accounts.filter { it.id in ids }
 
+    private fun wipeStorage(): String {
+        val next = LockPolicy.afterWipe(mode())
+        vault.reset(); pw.delete()
+        prefs().edit().putString("lock", next).commit()
+        vault.auth = LockPolicy.authFor(next)
+        accounts = emptyList(); vaultError = false
+        return next
+    }
+
     private fun loadVault(r: MethodChannel.Result) {
         try {
             accounts = vault.load(); vaultError = false; open = true
@@ -335,16 +344,13 @@ class MainActivity : FlutterActivity() {
                 }, 30_000)
                 r.success(true)
             }
-            "resetVault" -> { vault.reset(); pw.delete(); prefs().edit().putString("lock", "device").apply(); accounts = emptyList(); vaultError = false; r.success(true) }
+            "resetVault" -> r.success(mapOf("ok" to true, "mode" to wipeStorage()))
             "eraseAll" -> {
                 if (!open) { r.success(mapOf("ok" to false, "err" to "locked")); return }
                 sens(title, call, true) { ok ->
                     if (!ok) r.success(mapOf("ok" to false, "err" to gate.lastError))
                     else {
-                        vault.reset(); pw.delete()
-                        prefs().edit().putString("lock", "device").apply()
-                        accounts = emptyList(); vaultError = false
-                        r.success(mapOf("ok" to true))
+                        r.success(mapOf("ok" to true, "mode" to wipeStorage()))
                     }
                 }
             }
