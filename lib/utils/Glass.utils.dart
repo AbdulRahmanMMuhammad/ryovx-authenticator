@@ -164,7 +164,7 @@ class GButton extends StatelessWidget {
     return GlassButton.custom(
       onTap: onTap ?? () {},
       enabled: onTap != null,
-      height: 52,
+      height: 48,
       shape: const LiquidRoundedSuperellipse(borderRadius: 26),
       tintColor: primary ? bg.withValues(alpha: .85) : null,
       style: primary ? GlassButtonStyle.filled : GlassButtonStyle.transparent,
@@ -174,7 +174,7 @@ class GButton extends StatelessWidget {
           label,
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
             color: primary ? Colors.white : (danger ? bg : accentFg),
           ),
@@ -301,6 +301,46 @@ class Seg extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.textScalerOf(context).scale(14) > 17) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < labels.length; i++)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 6),
+              child: Semantics(
+                button: true,
+                selected: i == index,
+                label: semantic?[i] ?? labels[i],
+                excludeSemantics: true,
+                child: Press(
+                  onTap: () => onChanged(i),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      color: i == index
+                          ? accent.withValues(alpha: .85)
+                          : Theme.of(context).hintColor.withValues(alpha: .12),
+                    ),
+                    child: Text(
+                      labels[i],
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: i == index ? Colors.white : null,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
     final base = Theme.of(context).textTheme.bodyMedium;
     final style = TextStyle(
       fontFamily: base?.fontFamily,
@@ -361,7 +401,7 @@ class GPage extends StatelessWidget {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 34,
+                    fontSize: 30,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -.5,
                   ),
