@@ -132,16 +132,22 @@ class _RyovxAppState extends State<RyovxApp> {
                   : Brightness.dark,
             ),
           );
+          final mq = MediaQuery.of(context);
           return Material(
             type: MaterialType.transparency,
             child: Stack(
               children: [
                 child!,
-                Positioned(left: 16, right: 16, bottom: 24, child: _Toast(vm)),
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 24 + mq.viewPadding.bottom,
+                  child: _Toast(vm),
+                ),
                 if (!_splashDone)
                   Positioned.fill(
                     child: _splash == null || !vm.ready
-                        ? const ColoredBox(color: Color(0xFF0B1220))
+                        ? const Backdrop(child: SizedBox.expand())
                         : RyovxSplash(
                             data: _splash!,
                             animate: vm.anim != 'off',
