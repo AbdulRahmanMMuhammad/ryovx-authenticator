@@ -4,6 +4,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'glass.dart';
 import 'legal.dart';
+import 'onboarding.dart';
 import 'home.dart';
 import 'vm.dart';
 
@@ -514,6 +515,8 @@ class _ExportPageState extends State<ExportPage> {
       backLabel: l.t('back'),
       children: [
         _hint(context, l.t('export_note')),
+        const SizedBox(height: 8),
+        _hint(context, l.t('rac_note'), size: 13),
         const SizedBox(height: 16),
         GField(l.t('backup_pw'), p1, sensitive: true),
         const SizedBox(height: 12),
@@ -640,7 +643,7 @@ class SettingsPage extends StatelessWidget {
       builder: (context, _) {
         final l = vm.l;
         const themes = ['light', 'dark', 'system'];
-        const langs = ['system', 'en', 'ar', 'ja'];
+        const langs = ['system', 'en', 'ar', 'ja', 'zh', 'ru'];
         return GPage(
           title: l.t('settings'),
           backLabel: l.t('back'),
@@ -671,10 +674,43 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Seg(
-                    labels: [l.t('system'), 'English', 'العربية', '日本語'],
-                    index: langs.indexOf(vm.lang),
-                    onChanged: (i) => vm.setPref('lang', langs[i]),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (var i = 0; i < langs.length; i++)
+                        Press(
+                          onTap: () => vm.setPref('lang', langs[i]),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(16),
+                              color: vm.lang == langs[i]
+                                  ? accent
+                                  : accent.withValues(alpha: .12),
+                            ),
+                            child: Text(
+                              [
+                                l.t('system'),
+                                'English',
+                                'العربية',
+                                '日本語',
+                                '中文',
+                                'Русский',
+                              ][i],
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: vm.lang == langs[i]
+                                    ? Colors.white
+                                    : accentFg,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ),
@@ -698,6 +734,12 @@ class SettingsPage extends StatelessWidget {
                     onChanged: (i) {
                       final cur = vm.noLock ? 0 : (vm.pwMode ? 2 : 1);
                       if (i == cur) return;
+                      if (i == 0 && !vm.pwMode) {
+                        vm.setLock('none').then((r) {
+                          if (r != null) vm.say(r);
+                        });
+                        return;
+                      }
                       push(
                         context,
                         PwPage(
@@ -726,6 +768,19 @@ class SettingsPage extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      l.t('set_icons'),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: Text(l.t('set_icons_s')),
+                    value: vm.icons == 'on',
+                    onChanged: (v) => vm.setPref('icons', v ? 'on' : 'off'),
+                  ),
                   if (!vm.noLock)
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
@@ -851,30 +906,111 @@ class HowPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = vm.l;
-    Widget step(String t, String s) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Glass(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l.t(t),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 4),
-            _hint(context, l.t(s)),
-          ],
-        ),
-      ),
-    );
+    const topics = [
+      ('tu_add', CupertinoIcons.qrcode_viewfinder),
+      ('tu_use', CupertinoIcons.hand_point_right),
+      ('tu_move', CupertinoIcons.arrow_right_arrow_left),
+      ('tu_lock', CupertinoIcons.lock_shield_fill),
+    ];
     return GPage(
       title: l.t('how_title'),
       backLabel: l.t('back'),
       children: [
-        step('h1', 'h1s'),
-        step('h2', 'h2s'),
-        step('h3', 'h3s'),
-        step('h4', 'h4s'),
+        featureList(context, vm),
+        const SizedBox(height: 6),
+        Text(
+          l.t('tu_title'),
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        for (final t in topics)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Press(
+              onTap: () => push(context, TutorialPage(vm: vm, topic: t.$1)),
+              child: Glass(
+                child: Row(
+                  children: [
+                    Icon(t.$2, color: accentFg, size: 26),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        l.t(t.$1),
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      CupertinoIcons.chevron_forward,
+                      size: 16,
+                      color: Theme.of(context).hintColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class TutorialPage extends StatefulWidget {
+  final Vm vm;
+  final String topic;
+  const TutorialPage({super.key, required this.vm, required this.topic});
+
+  @override
+  State<TutorialPage> createState() => _TutorialPageState();
+}
+
+class _TutorialPageState extends State<TutorialPage> {
+  int i = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.vm.l;
+    final steps = l.t('${widget.topic}_b').split('|');
+    final last = i == steps.length - 1;
+    return GPage(
+      title: l.t(widget.topic),
+      backLabel: l.t('back'),
+      children: [
+        Glass(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${i + 1} / ${steps.length}',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: accentFg,
+                ),
+              ),
+              const SizedBox(height: 10),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: Text(
+                  steps[i],
+                  key: ValueKey(i),
+                  style: const TextStyle(fontSize: 19, height: 1.45),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        GButton(
+          last ? l.t('done') : l.t('cont'),
+          () => last ? Navigator.of(context).pop() : setState(() => i++),
+        ),
+        if (i > 0) ...[
+          const SizedBox(height: 10),
+          GButton(l.t('back'), () => setState(() => i--), primary: false),
+        ],
       ],
     );
   }
@@ -934,8 +1070,10 @@ class AboutPage extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 14),
-              _hint(context, l.t('ab_note'), size: 13),
+              const SizedBox(height: 10),
+              _hint(context, l.t('ab_own'), size: 13),
+              const SizedBox(height: 6),
+              _hint(context, l.t('ab_country'), size: 13),
               const SizedBox(height: 10),
               GButton(
                 l.t('legal_link'),
@@ -948,7 +1086,7 @@ class AboutPage extends StatelessWidget {
               const SizedBox(height: 10),
               Directionality(
                 textDirection: TextDirection.ltr,
-                child: _hint(context, '0.3.2-test (6)', size: 13),
+                child: _hint(context, '0.3.3-test (7)', size: 13),
               ),
             ],
           ),
