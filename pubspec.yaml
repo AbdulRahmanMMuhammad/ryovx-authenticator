@@ -1,7 +1,7 @@
 name: ryovx_auth
 description: Ryovx Authenticator
 publish_to: none
-version: 0.3.2-test+6
+version: 0.3.3-test+7
 
 environment:
   sdk: ^3.14.0
