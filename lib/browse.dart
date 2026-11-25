@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import 'brands.dart';
 import 'glass.dart';
 import 'home.dart';
 import 'vm.dart';
@@ -201,6 +202,14 @@ void showPlusMenu(BuildContext context, Vm vm, VoidCallback onAddAccount) {
                 },
               ),
               ListTile(
+                leading: Icon(CupertinoIcons.square_grid_2x2, color: accentFg),
+                title: Text(l.t('svc_add')),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  showServiceEditor(context, vm);
+                },
+              ),
+              ListTile(
                 leading: Icon(CupertinoIcons.tag, color: accentFg),
                 title: Text(l.t('tag_new')),
                 onTap: () {
@@ -363,12 +372,10 @@ class ServiceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final letter = name.isEmpty
-        ? '?'
-        : String.fromCharCode(name.runes.first).toUpperCase();
     return Semantics(
       button: true,
-      label: '$name. ${vm.l.n('accounts_n', count)}',
+      label:
+          '$name. ${vm.svc[Vm.svcKey(name)]?['d'] ?? ''} ${vm.l.n('accounts_n', count)}',
       child: Press(
         onTap: () => vm.openService(name),
         child: Glass(
@@ -376,18 +383,7 @@ class ServiceTile extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundColor: accent.withValues(alpha: .18),
-                child: Text(
-                  letter,
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                    color: accentFg,
-                  ),
-                ),
-              ),
+              ServiceMark(name, vm.svc, size: 52),
               const SizedBox(height: 10),
               Text(
                 name,
@@ -436,7 +432,7 @@ class AccountTile extends StatelessWidget {
     return Semantics(
       container: true,
       selected: sel,
-      label: '${item.title}. ${item.subtitle}. ${code.split('').join(' ')}',
+      label: '${item.display}. ${code.split('').join(' ')}',
       child: Press(
         onTap: selecting
             ? () => vm.toggle(item.id)
@@ -560,4 +556,153 @@ String _g(String c) {
   if (c.length == 6) return '${c.substring(0, 3)} ${c.substring(3)}';
   if (c.length == 8) return '${c.substring(0, 4)} ${c.substring(4)}';
   return c;
+}
+
+void showServiceEditor(BuildContext context, Vm vm) {
+  showModalBottomSheet(
+    context: context,
+    backgroundColor: Colors.transparent,
+    isScrollControlled: true,
+    builder: (_) => ServiceEditor(vm: vm),
+  );
+}
+
+class ServiceEditor extends StatefulWidget {
+  final Vm vm;
+  const ServiceEditor({super.key, required this.vm});
+
+  @override
+  State<ServiceEditor> createState() => _ServiceEditorState();
+}
+
+class _ServiceEditorState extends State<ServiceEditor> {
+  final name = TextEditingController();
+  final desc = TextEditingController();
+  String logo = '';
+  bool bad = false;
+
+  @override
+  void initState() {
+    super.initState();
+    name.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    desc.dispose();
+    super.dispose();
+  }
+
+  Future<void> pick() async {
+    final r = await widget.vm.pickLogo();
+    if (!mounted) return;
+    setState(() {
+      if (r != null) logo = r;
+      bad = r == null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.vm.l;
+    final ok = name.text.trim().isNotEmpty;
+    final key = Vm.svcKey(name.text);
+    final rec = {...widget.vm.svc};
+    if (logo.isNotEmpty) {
+      rec[key] = {'n': name.text.trim(), 'd': '', 'l': logo};
+    }
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+        child: Glass(
+          radius: 30,
+          padding: const EdgeInsets.all(16),
+          child: Material(
+            color: Colors.transparent,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l.t('svc_add'),
+                    style: const TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  GField(l.t('svc_name'), name),
+                  const SizedBox(height: 10),
+                  GField(l.t('svc_desc'), desc, lines: 2),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      ServiceMark(name.text, rec, size: 52),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Text(
+                          '${l.t('svc_logo')}: ${logo.isEmpty ? l.t('svc_auto') : ''}',
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: GButton(l.t('svc_pick'), pick, primary: false),
+                      ),
+                      if (logo.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: GButton(
+                            l.t('svc_auto'),
+                            () => setState(() => logo = ''),
+                            primary: false,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (bad)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        l.t('svc_err'),
+                        style: const TextStyle(color: Colors.redAccent),
+                      ),
+                    ),
+                  const SizedBox(height: 14),
+                  GButton(
+                    l.t('save'),
+                    ok
+                        ? () async {
+                            final nav = Navigator.of(context);
+                            final done = await widget.vm.saveService(
+                              name.text,
+                              desc.text,
+                              logo,
+                            );
+                            if (!mounted) return;
+                            if (done) {
+                              nav.pop();
+                            } else {
+                              setState(() => bad = true);
+                            }
+                          }
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
