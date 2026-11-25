@@ -147,7 +147,7 @@ class SettingsPage extends BasePage {
                         index: vm.noLock ? 0 : (vm.pwMode ? 2 : 1),
                         onChanged: (i) {
                           final cur = vm.noLock ? 0 : (vm.pwMode ? 2 : 1);
-                          if (i == cur) return;
+                          if (i == cur || vm.lockBusy) return;
                           if (!vm.pwMode && i != 2) {
                             vm.setLock(i == 0 ? 'none' : 'device').then((r) {
                               if (r != null && r.isNotEmpty) vm.say(r);
