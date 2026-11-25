@@ -41,6 +41,7 @@ class MainActivity : FlutterActivity() {
     private var pendingExport: ByteArray? = null
     private var pendingImport: ByteArray? = null
     private var pendingScan: MethodChannel.Result? = null
+    private var pendingLogo: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +68,7 @@ class MainActivity : FlutterActivity() {
     private fun wipe() {
         for (a in accounts) a.secret.fill(0)
         accounts = emptyList(); open = false
+        Codec.services = ""
         pw.close()
     }
 
@@ -278,13 +280,20 @@ class MainActivity : FlutterActivity() {
                 if (data == null || !open) { r.success(mapOf("ok" to false, "err" to "none")); return }
                 Thread {
                     val chars = pw.toCharArray()
-                    val list = ExportCrypto.decrypt(data, chars)?.let { runCatching { Codec.fromJson(it) }.getOrNull() }
+                    val plainIn = ExportCrypto.decrypt(data, chars)
+                    val list = plainIn?.let { runCatching { Codec.fromJson(it) }.getOrNull() }
+                    val incoming = plainIn?.let { Codec.servicesOf(it) } ?: ""
                     chars.fill('0')
                     runOnUiThread {
                         if (list == null) { r.success(mapOf("ok" to false, "err" to "bad")); return@runOnUiThread }
                         val merged = merge(list)
                         val n = merged.size - accounts.size
-                        persist(merged, title) { ok, err -> if (ok) pendingImport = null; r.success(mapOf("ok" to ok, "err" to err, "added" to n)) }
+                        val prevSv = Codec.services
+                        Codec.services = Codec.mergeServices(prevSv, incoming)
+                        persist(merged, title) { ok, err ->
+                            if (ok) pendingImport = null else Codec.services = prevSv
+                            r.success(mapOf("ok" to ok, "err" to err, "added" to n))
+                        }
                     }
                 }.start()
             }
@@ -318,11 +327,12 @@ class MainActivity : FlutterActivity() {
                 r.success(mapOf("theme" to p.getString("theme", "system"), "lang" to p.getString("lang", "system"),
                     "lock" to p.getString("lock", "device"), "reauth" to p.getString("reauth", "on"),
                     "onboarded" to p.getString("onboarded", "no"), "tags" to p.getString("tags", ""),
-                    "consent" to p.getString("consent", "no"), "view" to p.getString("view", "list")))
+                    "consent" to p.getString("consent", "no"), "view" to p.getString("view", "list"),
+                    "icons" to p.getString("icons", "on"), "svc" to p.getString("svc", "")))
             }
             "setPref" -> {
                 val k = call.argument<String>("key") ?: ""
-                if (k !in setOf("theme", "lang", "reauth", "onboarded", "tags", "consent", "view")) { r.success(false); return }
+                if (k !in setOf("theme", "lang", "reauth", "onboarded", "tags", "consent", "view", "icons", "svc")) { r.success(false); return }
                 prefs().edit().putString(k, call.argument<String>("value")).apply()
                 r.success(true)
             }
@@ -334,6 +344,29 @@ class MainActivity : FlutterActivity() {
                     val e = Migration.encode(sel)
                     r.success(mapOf("ok" to e.links.isNotEmpty(), "links" to e.links, "skipped" to e.skipped, "err" to (if (e.links.isEmpty()) "none" else null)))
                 }
+            }
+            "getServices" -> {
+                if (!open) { r.success(mapOf("ok" to false)); return }
+                r.success(mapOf("ok" to true, "svc" to Codec.services))
+            }
+            "setServices" -> {
+                if (!open || vaultError) { r.success(mapOf("ok" to false, "err" to "locked")); return }
+                val prev = Codec.services
+                val next = Codec.cleanServices(call.argument<String>("svc") ?: "").let { if (it.length() == 0) "" else it.toString() }
+                Codec.services = next
+                persist(accounts, title) { ok, err ->
+                    if (!ok) Codec.services = prev
+                    r.success(mapOf("ok" to ok, "err" to err))
+                }
+            }
+            "pickLogo" -> {
+                if (!open) { r.success(mapOf("ok" to false)); return }
+                external = true
+                pendingLogo = r
+                startActivityForResult(
+                    Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),
+                    14
+                )
             }
             "scan" -> {
                 if (!open) { r.success(mapOf("ok" to false, "err" to "locked")); return }
@@ -419,6 +452,14 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         external = false
+        if (requestCode == 14) {
+            val cb = pendingLogo
+            pendingLogo = null
+            val u = data?.data
+            val png = if (resultCode == RESULT_OK && u != null) logoPng(u) else null
+            cb?.success(if (png != null) mapOf("ok" to true, "png" to png) else mapOf("ok" to false))
+            return
+        }
         if (requestCode == 13) {
             val cb = pendingScan
             pendingScan = null
@@ -443,5 +484,28 @@ class MainActivity : FlutterActivity() {
             if (bytes == null || bytes.isEmpty() || bytes.size > max) ch.invokeMethod("picked", if (bytes != null && bytes.size > max) "big" else "bad")
             else { pendingImport = bytes; ch.invokeMethod("picked", "ok") }
         }
+    }
+
+    private fun logoPng(u: android.net.Uri): String? = try {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+        if (o.outWidth <= 0 || o.outHeight <= 0 || o.outWidth.toLong() * o.outHeight > 40_000_000L) null
+        else {
+            var s = 1
+            while (o.outWidth / (s * 2) >= 256 && o.outHeight / (s * 2) >= 256) s *= 2
+            val d = android.graphics.BitmapFactory.Options().apply { inSampleSize = s }
+            val b = contentResolver.openInputStream(u)?.use { android.graphics.BitmapFactory.decodeStream(it, null, d) }
+            if (b == null) null
+            else {
+                val side = minOf(b.width, b.height)
+                val sq = android.graphics.Bitmap.createBitmap(b, (b.width - side) / 2, (b.height - side) / 2, side, side)
+                val out = android.graphics.Bitmap.createScaledBitmap(sq, 128, 128, true)
+                val bo = java.io.ByteArrayOutputStream()
+                out.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bo)
+                if (bo.size() > 120_000) null else android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP)
+            }
+        }
+    } catch (e: Exception) {
+        null
     }
 }
