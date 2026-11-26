@@ -20,3 +20,25 @@ class LockPolicyTest {
         assertFalse(LockPolicy.authFor("password"))
     }
 }
+
+class LockTimeoutTest {
+    @Test
+    fun delaysFailClosed() {
+        assertEquals(0L, LockPolicy.delayMs(null))
+        assertEquals(0L, LockPolicy.delayMs("now"))
+        assertEquals(0L, LockPolicy.delayMs("garbage"))
+        assertEquals(0L, LockPolicy.delayMs("-5"))
+        assertEquals(0L, LockPolicy.delayMs("99999999"))
+        assertEquals(15_000L, LockPolicy.delayMs("15"))
+        assertEquals(300_000L, LockPolicy.delayMs("300"))
+        assertEquals(-1L, LockPolicy.delayMs("never"))
+    }
+
+    @Test
+    fun expiryUsesElapsedTime() {
+        assertTrue(LockPolicy.expired(15_000L, 15_000L))
+        assertFalse(LockPolicy.expired(15_000L, 14_999L))
+        assertFalse(LockPolicy.expired(-1L, Long.MAX_VALUE))
+        assertTrue(LockPolicy.expired(0L, 0L))
+    }
+}
