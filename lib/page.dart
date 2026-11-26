@@ -1,4 +1,3 @@
-import 'package:flutter_physics/flutter_physics.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -8,6 +7,7 @@ import 'pages/Lock.page.dart';
 import 'pages/Onboarding.page.dart';
 import 'utils/Glass.utils.dart';
 import 'utils/Legal.utils.dart';
+import 'utils/Theme.utils.dart';
 import 'utils/Tour.utils.dart';
 import 'utils/Vm.utils.dart';
 
@@ -16,12 +16,21 @@ class Root extends StatelessWidget {
   const Root(this.vm, {super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder<Object>(
+    valueListenable: vm.gate,
+    builder: (context, _, __) => _stage(),
+  );
+
+  Widget _stage() {
     final Widget body;
     if (!vm.ready) {
       body = const Backdrop(key: ValueKey('boot'), child: SizedBox.expand());
     } else if (vm.onboarded != 'yes') {
-      body = Onboarding(key: const ValueKey('onboarding'), vm: vm);
+      body = Theme(
+        key: const ValueKey('onboarding'),
+        data: darkTheme,
+        child: Onboarding(vm: vm),
+      );
     } else if (vm.consent != legalVersion) {
       body = ConsentGate(key: const ValueKey('consent'), vm: vm);
     } else if (!vm.sessionStarted && !vm.statusKnown) {
@@ -33,15 +42,11 @@ class Root extends StatelessWidget {
     } else {
       body = KeyedSubtree(
         key: const ValueKey('home'),
-        child: Tour.scope(0, (_) => Home(vm: vm)),
+        child: Tour.scope(0, (_) => Home(vm: vm), vm: vm),
       );
     }
-    return ASwitcher(
-      duration: const Duration(milliseconds: 420),
-      physics: Spring.withDamping(
-        dampingFraction: 1,
-        duration: const Duration(milliseconds: 420),
-      ),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
       child: body,
     );
   }
