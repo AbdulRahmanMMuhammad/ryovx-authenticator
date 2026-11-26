@@ -7,7 +7,7 @@ import 'Shared.utils.dart';
 import 'LegalData.utils.dart';
 import 'Vm.utils.dart';
 
-const legalVersion = 'legal-v3';
+const legalVersion = 'legal-v4';
 List<(String, String, bool)> legalText(String kind, String code) =>
     legalData['$kind-$code'] ?? legalData['$kind-en']!;
 
@@ -63,7 +63,7 @@ class _LegalDocPageState extends State<LegalDocPage> {
       background: const Backdrop(child: SizedBox.expand()),
       appBar: GlassAppBar(
         leading: GlassIconButton(
-          icon: Icon(CupertinoIcons.back, color: accentFg),
+          icon: Icon(CupertinoIcons.back, color: fgOf(context)),
           semanticLabel: vm.l.t('back'),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
@@ -109,7 +109,7 @@ class _LegalDocPageState extends State<LegalDocPage> {
                       style: TextStyle(
                         fontSize: head ? 22 : 16,
                         fontWeight: head ? FontWeight.w800 : FontWeight.w700,
-                        color: head ? accentFg : null,
+                        color: head ? fgOf(context) : null,
                       ),
                     ),
                   ),
@@ -175,7 +175,7 @@ class _LegalAcceptState extends State<LegalAccept> {
                     kind == 'eula'
                         ? CupertinoIcons.doc_text_fill
                         : CupertinoIcons.lock_shield_fill,
-                    color: accentFg,
+                    color: fgOf(context),
                     size: 32,
                   ),
                   const SizedBox(width: 14),
@@ -204,7 +204,7 @@ class _LegalAcceptState extends State<LegalAccept> {
                     done
                         ? CupertinoIcons.checkmark_circle_fill
                         : CupertinoIcons.chevron_forward,
-                    color: done ? accentFg : Theme.of(context).hintColor,
+                    color: done ? fgOf(context) : Theme.of(context).hintColor,
                     size: 26,
                   ),
                 ],
