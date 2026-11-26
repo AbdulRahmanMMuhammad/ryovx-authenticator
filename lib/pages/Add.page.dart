@@ -87,6 +87,11 @@ class _AddPageState extends BasePageState<AddPage> {
       (tc) => GPage(
         title: l.t('add'),
         backLabel: l.t('back'),
+        trailing: Tour.help(tc, widget.vm, [
+          Tour.addScan,
+          Tour.addMode,
+          Tour.addFields,
+        ]),
         children: [
           Tour.step(
             Tour.addScan,
