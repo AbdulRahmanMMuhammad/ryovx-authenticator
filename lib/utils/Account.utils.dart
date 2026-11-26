@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../cubit/Select.cubit.dart';
 
 import '../pages/Home.page.dart';
 import '../pages/Transfer.page.dart';
@@ -9,6 +12,7 @@ import 'Glass.utils.dart';
 import 'Service.utils.dart';
 import 'Shared.utils.dart';
 import 'Vm.utils.dart';
+import '../cubit/Codes.cubit.dart';
 
 class AccountCard extends StatelessWidget {
   final Vm vm;
@@ -23,15 +27,22 @@ class AccountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-    child: ListenableBuilder(
-      listenable: vm.tickN,
-      builder: (context, _) => _inner(context),
+    child: BlocBuilder<CodesCubit, CodesState>(
+      bloc: vm.acc,
+      builder: (context, _) => BlocBuilder<ListCubit, ListState>(
+        bloc: vm.list,
+        buildWhen: (a, b) =>
+            a.selected.contains(item.id) != b.selected.contains(item.id) ||
+            a.selected.isEmpty != b.selected.isEmpty,
+        builder: (context, _) => _inner(context),
+      ),
     ),
   );
 
   Widget _inner(BuildContext context) {
     final ci = vm.codes[item.id];
-    final code = ci?.code ?? '';
+    final hidden = vm.codeHidden(item.id);
+    final code = hidden ? '' : (ci?.code ?? '');
     final hotp = item.type == 'hotp';
     final low = !hotp && (ci?.left ?? 99) <= 5;
     final spoken = code.split('').join(' ');
@@ -41,13 +52,19 @@ class AccountCard extends StatelessWidget {
     return Semantics(
       container: true,
       selected: sel,
-      label: '${item.display}. $spoken',
+      label: hidden
+          ? '${item.display}. ${vm.l.t('hidden_code')}'
+          : '${item.display}. $spoken${low && (ci?.next ?? '').isNotEmpty ? '. ${vm.l.t('next_pre')} ${ci!.next.split('').join(' ')}' : ''}',
       value: hotp ? null : vm.l.n('seconds_n', ci?.left ?? 0),
-      onTapHint: selecting ? null : vm.l.t('copied'),
+      onTapHint: selecting
+          ? null
+          : (hidden ? vm.l.t('reveal_hint') : vm.l.t('copied')),
       child: Press(
         onTap: selecting
             ? () => vm.toggle(item.id)
-            : (code.isEmpty ? null : () => vm.copy(code)),
+            : (hidden
+                  ? () => vm.revealCode(item.id)
+                  : (code.isEmpty ? null : () => vm.copy(code))),
         onLong: () => selecting ? vm.toggle(item.id) : vm.toggle(item.id),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -120,10 +137,10 @@ class AccountCard extends StatelessWidget {
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.centerStart,
                               child: Text(
-                                groupOf(code),
+                                hidden ? '••• •••' : groupOf(code),
                                 key: ValueKey(code),
                                 style: TextStyle(
-                                  fontSize: 32,
+                                  fontSize: vm.big == 'on' ? 46 : 32,
                                   fontWeight: FontWeight.w700,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
@@ -138,6 +155,28 @@ class AccountCard extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (!hidden &&
+                          !hotp &&
+                          (ci?.left ?? 99) <= 7 &&
+                          (ci?.next ?? '').isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: ExcludeSemantics(
+                            child: Directionality(
+                              textDirection: TextDirection.ltr,
+                              child: Text(
+                                '${vm.l.t('next_pre')}  ${groupOf(ci!.next)}',
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: Theme.of(context).hintColor,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (item.tags.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
@@ -211,7 +250,7 @@ class AccountCard extends StatelessWidget {
                     child: Press(
                       onTap: () => _sheet(context),
                       child: SizedBox(
-                        width: 40,
+                        width: 48,
                         height: 48,
                         child: Icon(
                           CupertinoIcons.ellipsis,
@@ -303,6 +342,16 @@ class _DetailSheetState extends State<DetailSheet> {
                     color: Theme.of(context).hintColor,
                   ),
                 ),
+              if (widget.item.note.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  widget.item.note,
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: Theme.of(context).hintColor,
+                  ),
+                ),
+              ],
               const SizedBox(height: 18),
               if (secret != null) ...[
                 Directionality(
@@ -339,6 +388,15 @@ class _DetailSheetState extends State<DetailSheet> {
                 nav.pop();
                 showEditAccount(host, vm, widget.item);
               }, primary: false),
+              const SizedBox(height: 10),
+              GButton(
+                l.page('account').t(vm.isPinned(widget.item) ? 'unpin' : 'pin'),
+                () {
+                  nav.pop();
+                  vm.togglePin(widget.item);
+                },
+                primary: false,
+              ),
               const SizedBox(height: 10),
               GButton(l.t('tags'), () {
                 nav.pop();
@@ -517,12 +575,14 @@ class EditAccountSheet extends StatefulWidget {
 class _EditAccountSheetState extends State<EditAccountSheet> {
   late final issuer = TextEditingController(text: widget.item.issuer);
   late final name = TextEditingController(text: widget.item.name);
+  late final note = TextEditingController(text: widget.item.note);
   bool busy = false;
 
   @override
   void dispose() {
     issuer.dispose();
     name.dispose();
+    note.dispose();
     super.dispose();
   }
 
@@ -531,7 +591,12 @@ class _EditAccountSheetState extends State<EditAccountSheet> {
     if (name.text.trim().isEmpty) return;
     final nav = Navigator.of(context);
     setState(() => busy = true);
-    final e = await vm.updateAccount(widget.item.id, issuer.text, name.text);
+    final e = await vm.updateAccount(
+      widget.item.id,
+      issuer.text,
+      name.text,
+      note: note.text,
+    );
     if (e != null) vm.say(e);
     nav.pop();
   }
@@ -566,6 +631,8 @@ class _EditAccountSheetState extends State<EditAccountSheet> {
               GField(l.t('acc_issuer'), issuer),
               const SizedBox(height: 12),
               GField(l.t('acc_name'), name),
+              const SizedBox(height: 12),
+              GField(l.page('account').t('note'), note, lines: 3),
               const SizedBox(height: 16),
               GButton(l.t('save'), busy ? null : save),
               const SizedBox(height: 10),
