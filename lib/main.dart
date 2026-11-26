@@ -1,16 +1,19 @@
 import 'dart:async';
 
-import 'package:animations/animations.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_physics/flutter_physics.dart';
+
+import 'cubit/Prefs.cubit.dart';
+
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'page.dart';
 import 'utils/Glass.utils.dart';
 import 'utils/Splash.utils.dart';
+import 'utils/Theme.utils.dart';
 import 'utils/Vm.utils.dart';
 
 Future<void> main() async {
@@ -21,34 +24,6 @@ Future<void> main() async {
       theme: const GlassThemeData.ios27(),
       brightnessResolver: Theme.maybeBrightnessOf,
       child: const RyovxApp(),
-    ),
-  );
-}
-
-ThemeData _theme(Brightness b) {
-  final d = b == Brightness.dark;
-  return ThemeData(
-    useMaterial3: true,
-    brightness: b,
-    colorScheme: ColorScheme.fromSeed(
-      seedColor: accent,
-      brightness: b,
-      surface: d ? Colors.black : null,
-    ),
-    scaffoldBackgroundColor: Colors.transparent,
-    splashFactory: NoSplash.splashFactory,
-    pageTransitionsTheme: const PageTransitionsTheme(
-      builders: {
-        TargetPlatform.android: SharedAxisPageTransitionsBuilder(
-          transitionType: SharedAxisTransitionType.horizontal,
-          fillColor: Colors.transparent,
-        ),
-      },
-    ),
-    textTheme: Typography.material2021().black.apply(
-      fontFamilyFallback: const ['NotoSansArabic', 'NotoSansJP'],
-      bodyColor: d ? Colors.white : const Color(0xFF111114),
-      displayColor: d ? Colors.white : const Color(0xFF111114),
     ),
   );
 }
@@ -96,9 +71,10 @@ class _RyovxAppState extends State<RyovxApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: vm,
-      builder: (context, _) => MaterialApp(
+    return BlocSelector<PrefsCubit, PrefsState, (String, String)>(
+      bloc: vm.prefs,
+      selector: (s) => (s.theme, s.lang),
+      builder: (context, cfg) => MaterialApp(
         navigatorKey: vm.navKey,
         navigatorObservers: [vm.tracker],
         debugShowCheckedModeBanner: false,
@@ -117,8 +93,8 @@ class _RyovxAppState extends State<RyovxApp> {
           GlobalCupertinoLocalizations.delegate,
         ],
         themeMode: vm.themeMode,
-        theme: _theme(Brightness.light),
-        darkTheme: _theme(Brightness.dark),
+        theme: lightTheme,
+        darkTheme: darkTheme,
         builder: (context, child) {
           final d = Theme.of(context).brightness == Brightness.dark;
           accentFg = d ? const Color(0xFF19E1E1) : accent;
@@ -146,15 +122,18 @@ class _RyovxAppState extends State<RyovxApp> {
                 ),
                 if (!_splashDone)
                   Positioned.fill(
-                    child: _splash == null || !vm.ready
-                        ? const Backdrop(child: SizedBox.expand())
-                        : RyovxSplash(
-                            data: _splash!,
-                            animate: vm.anim != 'off',
-                            onDone: () {
-                              if (mounted) setState(() => _splashDone = true);
-                            },
-                          ),
+                    child: ListenableBuilder(
+                      listenable: vm,
+                      builder: (context, _) => _splash == null || !vm.ready
+                          ? const Backdrop(child: SizedBox.expand())
+                          : RyovxSplash(
+                              data: _splash!,
+                              animate: vm.anim != 'off',
+                              onDone: () {
+                                if (mounted) setState(() => _splashDone = true);
+                              },
+                            ),
+                    ),
                   ),
               ],
             ),
@@ -171,24 +150,16 @@ class _Toast extends StatelessWidget {
   const _Toast(this.vm);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: vm,
+    builder: (context, _) => _body(context),
+  );
+
+  Widget _body(BuildContext context) {
     final m = vm.message;
-    return ASwitcher(
-      duration: const Duration(milliseconds: 320),
-      physics: Spring.withBounce(
-        duration: const Duration(milliseconds: 320),
-        bounce: 0.2,
-      ),
-      transitionBuilder: (c, a) => FadeTransition(
-        opacity: a,
-        child: SlideTransition(
-          position: Tween(
-            begin: const Offset(0, .6),
-            end: Offset.zero,
-          ).animate(a),
-          child: c,
-        ),
-      ),
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 200),
+      transitionBuilder: (c, a) => FadeTransition(opacity: a, child: c),
       child: m == null
           ? const SizedBox.shrink()
           : Semantics(
