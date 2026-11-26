@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'Glass.utils.dart';
+import 'Work.utils.dart';
 
 const kSplashSpeed = 1.0;
 
@@ -81,6 +82,9 @@ Color _rgb(List c) => Color.fromARGB(
   (c[2] as num).toInt(),
 );
 
+Map<String, dynamic> _decodeMap(String raw) =>
+    jsonDecode(raw) as Map<String, dynamic>;
+
 class SplashData {
   final Size size;
   final Color bg, turq;
@@ -145,7 +149,7 @@ class SplashData {
     final raw = await (b ?? rootBundle).loadString(
       'assets/splash/handwriting.json',
     );
-    return parse(jsonDecode(raw) as Map<String, dynamic>);
+    return parse(await Work.run(_decodeMap, raw));
   }
 
   static SplashData parse(Map<String, dynamic> d) {
