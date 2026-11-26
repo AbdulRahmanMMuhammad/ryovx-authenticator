@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ryovx Authenticator</string>
+    <string name="a11y_desc">Detects a focused one-time-code field and types one code you choose after unlocking. Reads nothing else, stores nothing, uses no network.</string>
 </resources>
