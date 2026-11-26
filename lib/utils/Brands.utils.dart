@@ -9,29 +9,36 @@ import 'Vm.utils.dart';
 String _norm(String s) =>
     ' ${s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim()} ';
 
-(String, int)? brandFor(String name) {
+final _aliases = [
+  for (final b in brandData)
+    for (final a in b.$3) (b.$1, b.$2, _norm(a)),
+];
+final _brandCache = <String, (String, int)?>{};
+final _logoCache = <String, Uint8List?>{};
+
+(String, int)? brandFor(String name) =>
+    _brandCache.putIfAbsent(name, () => _brandOf(name));
+
+(String, int)? _brandOf(String name) {
   final n = _norm(name);
   if (n.trim().isEmpty) return null;
-  for (final b in brandData) {
-    for (final a in b.$3) {
-      final x = _norm(a);
-      if (x.trim().length < 2) {
-        if (n == x) return (b.$1, b.$2);
-      } else if (n.contains(x)) {
-        return (b.$1, b.$2);
-      }
+  for (final (id, color, x) in _aliases) {
+    if (x.trim().length < 2) {
+      if (n == x) return (id, color);
+    } else if (n.contains(x)) {
+      return (id, color);
     }
   }
   return null;
 }
 
-Uint8List? _decode(String b64) {
+Uint8List? _decode(String b64) => _logoCache.putIfAbsent(b64, () {
   try {
     return base64Decode(b64);
   } catch (_) {
     return null;
   }
-}
+});
 
 class ServiceMark extends StatelessWidget {
   final String name;
