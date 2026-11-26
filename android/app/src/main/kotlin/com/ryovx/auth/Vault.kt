@@ -62,17 +62,17 @@ class Vault(context: Context, var auth: Boolean = true) {
         } else gen(false)
     }
 
-    fun load(): List<Account> {
+    fun load(touchServices: Boolean = true): List<Account> {
         if (!file.exists()) return emptyList()
         val raw = file.readBytes()
         require(raw.size > 12 + 16) { "vault too short" }
         val first = auth
         try {
-            return decrypt(raw)
+            return decrypt(raw, touchServices)
         } catch (e: Exception) {
             auth = !first
             try {
-                val out = decrypt(raw)
+                val out = decrypt(raw, touchServices)
                 return out
             } catch (e2: Exception) {
                 auth = first
@@ -81,21 +81,23 @@ class Vault(context: Context, var auth: Boolean = true) {
         }
     }
 
-    private fun decrypt(raw: ByteArray): List<Account> {
+    private fun decrypt(raw: ByteArray, touchServices: Boolean): List<Account> {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, raw, 0, 12))
         c.updateAAD(aad)
         val plain = c.doFinal(raw, 12, raw.size - 12)
         val list = Codec.fromJson(plain)
-        Codec.services = Codec.servicesOf(plain)
+        if (touchServices) Codec.services = Codec.servicesOf(plain)
         return list
     }
 
-        fun save(list: List<Account>) {
+    fun save(list: List<Account>) = saveBytes(Codec.toJson(list))
+
+    fun saveBytes(plain: ByteArray) {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, key(true))
         c.updateAAD(aad)
-        val out = c.iv + c.doFinal(Codec.toJson(list))
+        val out = c.iv + c.doFinal(plain)
         FileOutputStream(tmp).use { it.write(out); it.fd.sync() }
         check(tmp.renameTo(file)) { "vault write failed" }
     }
