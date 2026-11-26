@@ -5,8 +5,15 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../cubit/Browse.cubit.dart';
+import '../cubit/Codes.cubit.dart';
+import '../cubit/Tour.cubit.dart';
+import '../cubit/Prefs.cubit.dart';
+import '../cubit/Select.cubit.dart';
+import '../cubit/Session.cubit.dart';
 import '../localization/l10n.dart';
 import 'Tour.utils.dart';
+import 'Work.utils.dart';
 
 String prettyService(String raw) {
   var v = raw.trim();
@@ -25,15 +32,41 @@ String prettyService(String raw) {
   return v[0].toUpperCase() + v.substring(1);
 }
 
+Map<String, Map<String, String>> decodeSvc(String raw) {
+  final out = <String, Map<String, String>>{};
+  try {
+    final d = jsonDecode(raw.isEmpty ? '{}' : raw);
+    if (d is Map) {
+      for (final e in d.entries) {
+        final v = e.value;
+        if (v is Map && (v['n'] as String?)?.isNotEmpty == true) {
+          out[e.key as String] = {
+            'n': v['n'] as String,
+            'd': (v['d'] as String?) ?? '',
+            'l': (v['l'] as String?) ?? '',
+            'w': (v['w'] as String?) ?? '',
+            't': (v['t'] as String?) ?? '',
+          };
+        }
+      }
+    }
+  } catch (_) {}
+  return out;
+}
+
+String encodeSvc(Map<String, Map<String, String>> m) => jsonEncode(m);
+
 class Item {
   final String id, issuer, name, type;
   final List<String> tags;
+  final String note;
   const Item(
     this.id,
     this.issuer,
     this.name,
     this.type, [
     this.tags = const [],
+    this.note = '',
   ]);
   String get title => prettyService(issuer.isEmpty ? name : issuer);
   String get subtitle => issuer.isEmpty ? '' : name;
@@ -43,7 +76,8 @@ class Item {
 class CodeInfo {
   final String code;
   final int left, period;
-  const CodeInfo(this.code, this.left, this.period);
+  final String next;
+  const CodeInfo(this.code, this.left, this.period, [this.next = '']);
 }
 
 class RouteTrack extends NavigatorObserver {
@@ -66,7 +100,9 @@ class RouteTrack extends NavigatorObserver {
 
 class Vm extends ChangeNotifier {
   final tracker = RouteTrack();
-  bool sessionStarted = false;
+  final sess = SessionCubit();
+  bool get sessionStarted => sess.state.sessionStarted;
+  set sessionStarted(bool v) => sess.set(sessionStarted: v);
   Route<dynamic>? lockRoute;
   static const sensitiveRoutes = {
     'AddPage',
@@ -78,29 +114,78 @@ class Vm extends ChangeNotifier {
   };
   static final _c = _Core();
   final navKey = GlobalKey<NavigatorState>();
-  bool locked = true,
-      secure = true,
-      vaultError = false,
-      prompting = false,
-      confirmReset = false,
-      importReady = false;
-  String theme = 'system',
-      lang = 'system',
-      lockMode = 'device',
-      reauth = 'on',
-      anim = 'on',
-      onboarded = 'no',
-      consent = 'no';
+  bool get locked => sess.state.locked;
+  set locked(bool v) => sess.set(locked: v);
+  bool get secure => sess.state.secure;
+  set secure(bool v) => sess.set(secure: v);
+  bool get vaultError => sess.state.vaultError;
+  set vaultError(bool v) => sess.set(vaultError: v);
+  bool get prompting => sess.state.prompting;
+  set prompting(bool v) => sess.set(prompting: v);
+  bool confirmReset = false, importReady = false;
+  final browse = BrowseCubit();
+  final tour = TourCubit();
+  final prefs = PrefsCubit();
+  String get lockMode => sess.state.lockMode;
+  set lockMode(String v) => sess.set(lockMode: v);
+  String onboarded = 'no', consent = 'no';
+  String get theme => prefs.state.theme;
+  set theme(String v) => prefs.set('theme', v);
+  String get lang => prefs.state.lang;
+  set lang(String v) => prefs.set('lang', v);
+  String get reauth => prefs.state.reauth;
+  set reauth(String v) => prefs.set('reauth', v);
+  String get anim => prefs.state.anim;
+  set anim(String v) => prefs.set('anim', v);
+  String get view => browse.state.view;
+  set view(String v) => browse.setView(v);
+  String get sort => browse.state.sort;
+  set sort(String v) => browse.setSort(v);
   List<String> customTags = [];
-  String query = '', filter = '';
-  String view = 'list', openSvc = '';
-  final Set<String> selected = {};
+  final list = ListCubit();
+  String get query => list.state.query;
+  set query(String v) => list.setQuery(v);
+  String get filter => list.state.filter;
+  set filter(String v) => list.setFilter(v);
+  String get openSvc => list.state.openSvc;
+  set openSvc(String v) => list.setOpenSvc(v);
+  Set<String> get selected => list.state.selected;
   int waitSeconds = 0;
   bool ready = false, openTransfer = false;
-  List<Item> items = [];
-  Map<String, CodeInfo> codes = {};
+  final acc = CodesCubit();
+  List<Item> get items => acc.state.items;
+  set items(List<Item> v) => acc.setItems(v);
+  Map<String, CodeInfo> get codes => acc.state.codes;
+  set codes(Map<String, CodeInfo> v) => acc.setCodes(v);
   String? message;
   Timer? _timer;
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    final g = stage;
+    if (g != gate.value) gate.value = g;
+  }
+
+  late final gate = ValueNotifier<Object>(stage);
+
+  Object get stage => (
+    ready,
+    onboarded,
+    consent,
+    sessionStarted,
+    statusKnown,
+    lockUi,
+    secure,
+    noLock,
+    pwMode,
+    bootFailed,
+    vaultError,
+    waitSeconds,
+    locked,
+    code,
+    theme,
+  );
 
   Vm() {
     _c.setMethodCallHandler(_onCall);
@@ -117,7 +202,12 @@ class Vm extends ChangeNotifier {
   bool get pwMode => lockMode == 'password';
   bool get noLock => lockMode == 'none';
   bool get lockUi => !secure || (!noLock && locked) || (noLock && bootFailed);
-  bool statusKnown = false, tourOnboard = false, tourAfterTransfer = false;
+  bool get statusKnown => sess.state.statusKnown;
+  set statusKnown(bool v) => sess.set(statusKnown: v);
+  bool get tourOnboard => tour.state.onboard;
+  set tourOnboard(bool v) => tour.setOnboard(v);
+  bool get tourAfterTransfer => tour.state.afterTransfer;
+  set tourAfterTransfer(bool v) => tour.setAfterTransfer(v);
 
   void _afterSession() {
     if (!tourOnboard) return;
@@ -152,7 +242,8 @@ class Vm extends ChangeNotifier {
     await unlock();
   }
 
-  bool tourPending = false;
+  bool get tourPending => tour.state.pending;
+  set tourPending(bool v) => tour.setPending(v);
   void requestTour() {
     tourPending = true;
     notifyListeners();
@@ -178,57 +269,83 @@ class Vm extends ChangeNotifier {
     return okQ && okT;
   }
 
-  List<Item> get visible => [
-    for (final i in items)
-      if (_matches(i) && (openSvc.isEmpty || i.title == openSvc)) i,
-  ];
+  void toggleSort() {
+    sort = sort == 'az' ? 'added' : 'az';
+    setPref('sort', sort);
+  }
+
+  static const pinTag = '★';
+
+  bool isPinned(Item i) => i.tags.contains(pinTag);
+
+  Future<String?> togglePin(Item i) => setTags(
+    [i.id],
+    isPinned(i)
+        ? i.tags.where((x) => x != pinTag).toList()
+        : [...i.tags, pinTag],
+    'set',
+  );
+
+  List<Item> get visible {
+    final l = [
+      for (final i in items)
+        if (_matches(i) && (openSvc.isEmpty || i.title == openSvc)) i,
+    ];
+    if (sort == 'az') {
+      l.sort(
+        (a, b) => a.display.toLowerCase().compareTo(b.display.toLowerCase()),
+      );
+    }
+    if (sort != 'az' && order.isNotEmpty) {
+      final pos = {for (var k = 0; k < order.length; k++) order[k]: k};
+      final end = order.length;
+      final idx = {for (var k = 0; k < l.length; k++) l[k].id: k};
+      l.sort((a, b) {
+        final c = (pos[a.id] ?? end).compareTo(pos[b.id] ?? end);
+        return c != 0 ? c : idx[a.id]!.compareTo(idx[b.id]!);
+      });
+    }
+    return [...l.where(isPinned), ...l.where((i) => !isPinned(i))];
+  }
+
+  List<Item> get reorderBase {
+    final saved = order;
+    final l = [...items];
+    if (saved.isNotEmpty) {
+      final pos = {for (var k = 0; k < saved.length; k++) saved[k]: k};
+      final idx = {for (var k = 0; k < l.length; k++) l[k].id: k};
+      l.sort((a, b) {
+        final c = (pos[a.id] ?? saved.length).compareTo(
+          pos[b.id] ?? saved.length,
+        );
+        return c != 0 ? c : idx[a.id]!.compareTo(idx[b.id]!);
+      });
+    }
+    return [...l.where(isPinned), ...l.where((i) => !isPinned(i))];
+  }
+
+  Future<void> saveOrder(List<String> ids) => setPref('order', ids.join(','));
 
   Map<String, Map<String, String>> svc = {};
   String legacySvc = '';
   static String svcKey(String s) => s.trim().toLowerCase();
 
-  void _loadSvc(String raw) {
-    final out = <String, Map<String, String>>{};
-    try {
-      final d = jsonDecode(raw.isEmpty ? '{}' : raw);
-      if (d is Map) {
-        for (final e in d.entries) {
-          final v = e.value;
-          if (v is Map && (v['n'] as String?)?.isNotEmpty == true) {
-            out[e.key as String] = {
-              'n': v['n'] as String,
-              'd': (v['d'] as String?) ?? '',
-              'l': (v['l'] as String?) ?? '',
-              'w': (v['w'] as String?) ?? '',
-              't': (v['t'] as String?) ?? '',
-            };
-          }
-        }
-      }
-    } catch (_) {}
-    svc = out;
-  }
-
   Future<void> loadServices() async {
     final r = await _c.invokeMethod('getServices');
     if (r is! Map || r['ok'] != true) return;
-    _loadSvc((r['svc'] as String?) ?? '');
+    svc = await Work.run(decodeSvc, (r['svc'] as String?) ?? '');
     if (legacySvc.isNotEmpty) {
       final old = legacySvc;
       final cur = Map<String, Map<String, String>>.from(svc);
       final before = cur.length;
-      final prev = svc;
-      svc = {};
-      _loadSvc(old);
-      final legacy = svc;
-      svc = prev;
+      final legacy = await Work.run(decodeSvc, old);
       for (final e in legacy.entries) {
         cur.putIfAbsent(e.key, () => e.value);
       }
       var ok = true;
       if (cur.length != before) {
         final w = await _c.invokeMethod('setServices', {
-          'svc': jsonEncode(cur),
+          'svc': await Work.run(encodeSvc, cur),
         });
         ok = w is Map && w['ok'] == true;
       }
@@ -236,7 +353,9 @@ class Vm extends ChangeNotifier {
         await _c.invokeMethod('setPref', {'key': 'svc', 'value': ''});
         legacySvc = '';
         final r2 = await _c.invokeMethod('getServices');
-        if (r2 is Map) _loadSvc((r2['svc'] as String?) ?? '');
+        if (r2 is Map) {
+          svc = await Work.run(decodeSvc, (r2['svc'] as String?) ?? '');
+        }
       }
     }
   }
@@ -269,7 +388,9 @@ class Vm extends ChangeNotifier {
   String domainOf(String service) => svc[svcKey(service)]?['w'] ?? '';
 
   Future<bool> _persistSvc(Map<String, Map<String, String>> m) async {
-    final r = await _c.invokeMethod('setServices', {'svc': jsonEncode(m)});
+    final r = await _c.invokeMethod('setServices', {
+      'svc': await Work.run(encodeSvc, m),
+    });
     if (r is Map && r['ok'] == true) {
       svc = m;
       notifyListeners();
@@ -396,17 +517,17 @@ class Vm extends ChangeNotifier {
   }
 
   void toggle(String id) {
-    selected.contains(id) ? selected.remove(id) : selected.add(id);
+    list.toggle(id);
     notifyListeners();
   }
 
   void selectAll() {
-    selected.addAll(visible.map((e) => e.id));
+    list.select(visible.map((e) => e.id));
     notifyListeners();
   }
 
   void clearSel() {
-    selected.clear();
+    list.clear();
     notifyListeners();
   }
 
@@ -417,6 +538,8 @@ class Vm extends ChangeNotifier {
       case 'locked':
         _lockLocal();
       case 'exported':
+        if (m.arguments == true && _encExport) _markBackup();
+        _encExport = false;
         say(
           l.t(
             m.arguments == true
@@ -457,7 +580,7 @@ class Vm extends ChangeNotifier {
     _realItems = const [];
     items = [];
     codes = {};
-    selected.clear();
+    list.clear();
     confirmReset = false;
     _timer?.cancel();
     for (final r in List.of(tracker.routes)) {
@@ -476,7 +599,7 @@ class Vm extends ChangeNotifier {
   }
 
   Future<void> init() async {
-    final p = Map<String, dynamic>.from(await _c.invokeMethod('getPrefs'));
+    final p = await _c.map('getPrefs');
     theme = p['theme'] as String;
     lang = p['lang'] as String;
     lockMode = (p['lock'] as String?) ?? 'device';
@@ -485,7 +608,18 @@ class Vm extends ChangeNotifier {
     onboarded = (p['onboarded'] as String?) ?? 'no';
     consent = (p['consent'] as String?) ?? 'no';
     view = (p['view'] as String?) ?? 'list';
+    sort = (p['sort'] as String?) ?? 'added';
     legacySvc = (p['svc'] as String?) ?? '';
+    hide = (p['hide'] as String?) ?? 'off';
+    big = (p['big'] as String?) ?? 'off';
+    ltime = (p['ltime'] as String?) ?? 'now';
+    haptic = (p['haptic'] as String?) ?? 'on';
+    order = ((p['order'] as String?) ?? '')
+        .split(',')
+        .where((e) => e.isNotEmpty)
+        .toList();
+    backupAt = int.tryParse((p['backup'] as String?) ?? '') ?? 0;
+    backupSnooze = int.tryParse((p['bsnooze'] as String?) ?? '') ?? 0;
     customTags = ((p['tags'] as String?) ?? '')
         .split('\n')
         .where((e) => e.isNotEmpty)
@@ -501,6 +635,16 @@ class Vm extends ChangeNotifier {
     if (key == 'lang') lang = value;
     if (key == 'reauth') reauth = value;
     if (key == 'anim') anim = value;
+    if (key == 'big') big = value;
+    if (key == 'ltime') ltime = value;
+    if (key == 'haptic') haptic = value;
+    if (key == 'order')
+      order = value.split(',').where((e) => e.isNotEmpty).toList();
+    if (key == 'hide') {
+      hide = value;
+      _reveal.clear();
+    }
+    if (key == 'sort') sort = value;
     if (key == 'onboarded') onboarded = value;
     if (key == 'consent') consent = value;
     if (key == 'tags')
@@ -512,9 +656,7 @@ class Vm extends ChangeNotifier {
   Future<String?> unlockPw(String pw) async {
     if (prompting) return null;
     prompting = true;
-    final r = Map<String, dynamic>.from(
-      await _c.invokeMethod('unlock', {'pw': pw}),
-    );
+    final r = await _c.map('unlock', {'pw': pw});
     prompting = false;
     waitSeconds = (r['wait'] as num?)?.toInt() ?? 0;
     if (r['ok'] == true) {
@@ -522,8 +664,7 @@ class Vm extends ChangeNotifier {
       locked = false;
       sessionStarted = true;
       await refresh();
-      _timer?.cancel();
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+      _startTicker();
       _afterSession();
       notifyListeners();
       return null;
@@ -534,7 +675,9 @@ class Vm extends ChangeNotifier {
         : l.t('pw_bad');
   }
 
-  bool _opening = false, _again = false, bootFailed = false;
+  bool _opening = false, _again = false;
+  bool get bootFailed => sess.state.bootFailed;
+  set bootFailed(bool v) => sess.set(bootFailed: v);
 
   Future<void> unlock() async {
     if (_opening) {
@@ -579,7 +722,7 @@ class Vm extends ChangeNotifier {
   }
 
   Future<void> _unlockBody() async {
-    final st = Map<String, dynamic>.from(await _c.invokeMethod('status'));
+    final st = await _c.map('status');
     secure = st['secure'] == true;
     lockMode = (st['mode'] as String?) ?? lockMode;
     waitSeconds = (st['wait'] as num?)?.toInt() ?? 0;
@@ -595,9 +738,7 @@ class Vm extends ChangeNotifier {
       return;
     }
     prompting = true;
-    final r = Map<String, dynamic>.from(
-      await _c.invokeMethod('unlock', {'title': l.t('unlock_prompt')}),
-    );
+    final r = await _c.map('unlock', {'title': l.t('unlock_prompt')});
     prompting = false;
     if (r['ok'] == true) {
       bootFailed = false;
@@ -605,8 +746,7 @@ class Vm extends ChangeNotifier {
       locked = false;
       sessionStarted = true;
       await refresh();
-      _timer?.cancel();
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+      _startTicker();
       _afterSession();
     } else {
       if (noLock) bootFailed = true;
@@ -628,10 +768,11 @@ class Vm extends ChangeNotifier {
           e['name'],
           e['type'],
           List<String>.from((e['tags'] as List?) ?? const []),
+          (e['note'] as String?) ?? '',
         ),
     ];
     await loadServices();
-    selected.removeWhere((id) => !items.any((i) => i.id == id));
+    list.keep((id) => items.any((i) => i.id == id));
     if (filter.startsWith('t:') &&
         !items.any((i) => i.tags.contains(filter.substring(2))))
       filter = '';
@@ -645,21 +786,36 @@ class Vm extends ChangeNotifier {
     refreshIcons();
   }
 
-  final tickN = ValueNotifier<int>(0);
+  void _startTicker() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+  }
+
+  bool _ticking = false;
 
   Future<void> tick() async {
     if (locked) return;
     if (tourDemo) {
       codes = demoCodes();
-      tickN.value++;
       return;
     }
-    final c = await _c.invokeMethod('codes') as List;
-    codes = {
-      for (final e in c)
-        e['id'] as String: CodeInfo(e['code'], e['left'], e['period']),
-    };
-    tickN.value++;
+    if (_ticking) return;
+    _ticking = true;
+    try {
+      final c = await _c.invokeMethod('codes') as List;
+      if (locked) return;
+      codes = {
+        for (final e in c)
+          e['id'] as String: CodeInfo(
+            e['code'],
+            e['left'],
+            e['period'],
+            (e['next'] as String?) ?? '',
+          ),
+      };
+    } finally {
+      _ticking = false;
+    }
   }
 
   bool get tourDemo => _Core.demo;
@@ -694,7 +850,7 @@ class Vm extends ChangeNotifier {
     _realItems = items;
     _realView = view;
     items = List.of(demoItems);
-    selected.clear();
+    list.clear();
     filter = '';
     query = '';
     view = 'list';
@@ -710,7 +866,7 @@ class Vm extends ChangeNotifier {
     _realItems = const [];
     view = _realView;
     codes = {};
-    selected.clear();
+    list.clear();
     navKey.currentState?.popUntil((r) => r.isFirst);
     if (!locked) {
       await refresh();
@@ -723,9 +879,7 @@ class Vm extends ChangeNotifier {
     String m, [
     Map<String, dynamic>? a,
   ]) async {
-    final r = Map<String, dynamic>.from(
-      await _c.invokeMethod(m, {'title': l.t('unlock_prompt'), ...?a}),
-    );
+    final r = await _c.map(m, {'title': l.t('unlock_prompt'), ...?a});
     if (r['ok'] == true) await refresh();
     return r;
   }
@@ -757,7 +911,7 @@ class Vm extends ChangeNotifier {
   Future<String?> deleteMany(List<String> ids, {String? appPw}) async {
     final r = await _call('delete', {'ids': ids, 'appPw': appPw});
     if (r['ok'] == true) {
-      selected.removeAll(ids);
+      list.deselect(ids);
       notifyListeners();
       return null;
     }
@@ -775,30 +929,34 @@ class Vm extends ChangeNotifier {
     return r['ok'] == true ? null : errText(r['err']);
   }
 
-  Future<String?> updateAccount(String id, String issuer, String name) async {
-    final r = await _call('update', {'id': id, 'issuer': issuer, 'name': name});
+  Future<String?> updateAccount(
+    String id,
+    String issuer,
+    String name, {
+    String? note,
+  }) async {
+    final r = await _call('update', {
+      'id': id,
+      'issuer': issuer,
+      'name': name,
+      'note': ?note,
+    });
     return r['ok'] == true ? null : errText(r['err']);
   }
 
   Future<void> saveCustomTags(List<String> t) => setPref('tags', t.join('\n'));
 
-  Future<Map<String, dynamic>> scan() async => Map<String, dynamic>.from(
-    await _c.invokeMethod('scan', {
-      'hint': l.t('scan_hint'),
-      'close': l.t('cancel'),
-    }),
-  );
+  Future<Map<String, dynamic>> scan() async =>
+      await _c.map('scan', {'hint': l.t('scan_hint'), 'close': l.t('cancel')});
 
   Future<Map<String, dynamic>> interopExport(
     List<String> ids, {
     String? appPw,
-  }) async => Map<String, dynamic>.from(
-    await _c.invokeMethod('interopExport', {
-      'ids': ids,
-      'appPw': appPw,
-      'title': l.t('export_prompt'),
-    }),
-  );
+  }) async => await _c.map('interopExport', {
+    'ids': ids,
+    'appPw': appPw,
+    'title': l.t('export_prompt'),
+  });
 
   bool lockBusy = false;
 
@@ -813,14 +971,12 @@ class Vm extends ChangeNotifier {
   }
 
   Future<String?> _setLock(String mode, {String? newPw, String? appPw}) async {
-    final r = Map<String, dynamic>.from(
-      await _c.invokeMethod('setLock', {
-        'mode': mode,
-        'newPw': newPw,
-        'appPw': appPw,
-        'title': l.t('export_prompt'),
-      }),
-    );
+    final r = await _c.map('setLock', {
+      'mode': mode,
+      'newPw': newPw,
+      'appPw': appPw,
+      'title': l.t('export_prompt'),
+    });
     if (r['ok'] == true) {
       lockMode = mode;
       notifyListeners();
@@ -848,13 +1004,11 @@ class Vm extends ChangeNotifier {
   }
 
   Future<String?> _changePw(String old, String next) async {
-    final r = Map<String, dynamic>.from(
-      await _c.invokeMethod('changePw', {
-        'newPw': next,
-        'appPw': old,
-        'title': l.t('export_prompt'),
-      }),
-    );
+    final r = await _c.map('changePw', {
+      'newPw': next,
+      'appPw': old,
+      'title': l.t('export_prompt'),
+    });
     return r['ok'] == true
         ? null
         : r['err'] == 'pw_short'
@@ -867,13 +1021,11 @@ class Vm extends ChangeNotifier {
   Future<void> hotpNext(String id) async => _call('hotpNext', {'id': id});
 
   Future<Map<String, dynamic>> reveal(String id, {String? appPw}) async {
-    return Map<String, dynamic>.from(
-      await _c.invokeMethod('reveal', {
-        'id': id,
-        'appPw': appPw,
-        'title': l.t('reveal_prompt'),
-      }),
-    );
+    return await _c.map('reveal', {
+      'id': id,
+      'appPw': appPw,
+      'title': l.t('reveal_prompt'),
+    });
   }
 
   Future<String?> export(
@@ -881,15 +1033,103 @@ class Vm extends ChangeNotifier {
     List<String> ids = const [],
     String? appPw,
   }) async {
-    final r = Map<String, dynamic>.from(
-      await _c.invokeMethod('export', {
-        'pw': pw,
-        'ids': ids,
-        'appPw': appPw,
-        'title': l.t('export_prompt'),
-      }),
-    );
+    _encExport = ids.isEmpty || ids.length >= items.length;
+    final r = await _c.map('export', {
+      'pw': pw,
+      'ids': ids,
+      'appPw': appPw,
+      'title': l.t('export_prompt'),
+    });
     return r['ok'] == true ? null : reauthErr(r['err']);
+  }
+
+  Future<String?> plainExport(
+    String format, {
+    List<String> ids = const [],
+    String? appPw,
+  }) async {
+    _encExport = false;
+    final r = await _c.map('plainExport', {
+      'format': format,
+      'ids': ids,
+      'appPw': appPw,
+      'title': l.t('export_prompt'),
+    });
+    if (r['ok'] != true) return reauthErr(r['err']);
+    final n = (r['skipped'] as num?)?.toInt() ?? 0;
+    if (n > 0) say(l.t('exp_skipped').replaceAll('{n}', '$n'));
+    return null;
+  }
+
+  String hide = 'off', big = 'off', ltime = 'now', haptic = 'on';
+  List<String> order = [];
+  final _reveal = <String, int>{};
+
+  bool codeHidden(String id) {
+    if (hide != 'on' || tourDemo) return false;
+    final u = _reveal[id];
+    return u == null || u < DateTime.now().millisecondsSinceEpoch;
+  }
+
+  void revealCode(String id) {
+    _reveal[id] = DateTime.now().millisecondsSinceEpoch + 10000;
+    acc.bump();
+    say(l.t('revealed'));
+  }
+
+  int backupAt = 0, backupSnooze = 0;
+  bool _encExport = false;
+  static const backupDays = 30;
+
+  bool get backupDue {
+    if (tourDemo || items.isEmpty || locked || vaultError) return false;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now < backupSnooze) return false;
+    return backupAt == 0 || now - backupAt > backupDays * 86400000;
+  }
+
+  Future<void> snoozeBackup() async {
+    final t = DateTime.now().millisecondsSinceEpoch + 7 * 86400000;
+    backupSnooze = t;
+    await _c.invokeMethod('setPref', {'key': 'bsnooze', 'value': '$t'});
+    notifyListeners();
+  }
+
+  Future<void> _markBackup() async {
+    final t = DateTime.now().millisecondsSinceEpoch;
+    backupAt = t;
+    await _c.invokeMethod('setPref', {'key': 'backup', 'value': '$t'});
+    notifyListeners();
+  }
+
+  bool autofillSupported = false, autofillOn = false;
+
+  Future<void> refreshAutofill() async {
+    try {
+      final r = await _c.map('a11yState');
+      final s = r['supported'] == true, o = r['enabled'] == true;
+      if (s == autofillSupported && o == autofillOn) return;
+      autofillSupported = s;
+      autofillOn = o;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> openAutofillSetup() async {
+    try {
+      await _c.map('a11ySetup');
+    } catch (_) {}
+  }
+
+  void buzz() => _c.invokeMethod('vibrate');
+
+  Future<void> turnOffA11y() async {
+    try {
+      await _c.map('a11yOff');
+    } catch (_) {}
+    autofillOn = false;
+    notifyListeners();
+    await refreshAutofill();
   }
 
   Future<void> pickImport() => _c.invokeMethod('pickImport');
@@ -923,12 +1163,10 @@ class Vm extends ChangeNotifier {
   }
 
   Future<String?> eraseAll({String? appPw}) async {
-    final r = Map<String, dynamic>.from(
-      await _c.invokeMethod('eraseAll', {
-        'title': l.t('export_prompt'),
-        'appPw': appPw,
-      }),
-    );
+    final r = await _c.map('eraseAll', {
+      'title': l.t('export_prompt'),
+      'appPw': appPw,
+    });
     if (r['ok'] != true) return reauthErr(r['err']);
     lockMode = (r['mode'] as String?) ?? 'device';
     vaultError = false;
@@ -949,6 +1187,9 @@ class Vm extends ChangeNotifier {
 
   Future<void> copy(String text) async {
     if (tourDemo) return;
+    if (haptic != 'off') {
+      _c.invokeMethod('vibrate');
+    }
     await _c.invokeMethod('copy', {'text': text});
     say(l.t('copied'));
   }
@@ -961,6 +1202,13 @@ class Vm extends ChangeNotifier {
   @override
   void dispose() {
     _timer?.cancel();
+    list.close();
+    browse.close();
+    tour.close();
+    acc.close();
+    sess.close();
+    prefs.close();
+    gate.dispose();
     super.dispose();
   }
 }
@@ -978,6 +1226,9 @@ class _Core {
 
   void setMethodCallHandler(Future<dynamic> Function(MethodCall) h) =>
       _ch.setMethodCallHandler(h);
+
+  Future<Map<String, dynamic>> map(String m, [dynamic a]) async =>
+      Map<String, dynamic>.from(await invokeMethod(m, a) as Map);
 
   Future<dynamic> invokeMethod(String m, [dynamic a]) {
     if (demo && !_safe.contains(m)) {
