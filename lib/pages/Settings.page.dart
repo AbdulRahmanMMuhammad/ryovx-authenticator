@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'Pw.page.dart';
+import 'AutofillCard.dart';
 import 'Base.page.dart';
 import '../utils/Tour.utils.dart';
 import '../utils/Glass.utils.dart';
@@ -25,6 +26,12 @@ class SettingsPage extends BasePage {
           (tc) => GPage(
             title: l.t('settings'),
             backLabel: l.t('back'),
+            trailing: Tour.help(tc, vm, [
+              Tour.stApp,
+              Tour.stSec,
+              Tour.stA11y,
+              Tour.stDanger,
+            ]),
             children: [
               Tour.step(
                 Tour.stApp,
@@ -112,6 +119,48 @@ class SettingsPage extends BasePage {
                         value: vm.anim == 'on',
                         onChanged: (v) => vm.setPref('anim', v ? 'on' : 'off'),
                       ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          l.t('big_t'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(l.t('big_s')),
+                        value: vm.big == 'on',
+                        onChanged: (v) => vm.setPref('big', v ? 'on' : 'off'),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          l.t('haptic_t'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(l.t('haptic_s')),
+                        value: vm.haptic == 'on',
+                        onChanged: (v) {
+                          vm.setPref('haptic', v ? 'on' : 'off');
+                          if (v) vm.buzz();
+                        },
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          l.t('hide_t'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(l.t('hide_s')),
+                        value: vm.hide == 'on',
+                        onChanged: (v) => vm.setPref('hide', v ? 'on' : 'off'),
+                      ),
                     ],
                   ),
                 ),
@@ -197,9 +246,53 @@ class SettingsPage extends BasePage {
                           onChanged: (v) =>
                               vm.setPref('reauth', v ? 'on' : 'off'),
                         ),
+                      if (!vm.noLock) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          l.t('ltime_t'),
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        hintText(context, l.t('ltime_s'), size: 13),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final o in const [
+                              ('now', 'lt_now'),
+                              ('15', 'lt_15'),
+                              ('60', 'lt_60'),
+                              ('300', 'lt_300'),
+                              ('900', 'lt_900'),
+                              ('1800', 'lt_1800'),
+                              ('3600', 'lt_3600'),
+                              ('never', 'lt_never'),
+                            ])
+                              ChoiceChip(
+                                label: Text(l.t(o.$2)),
+                                selected: vm.ltime == o.$1,
+                                onSelected: (_) => vm.setPref('ltime', o.$1),
+                              ),
+                          ],
+                        ),
+                        if (vm.ltime == 'never') ...[
+                          const SizedBox(height: 6),
+                          hintText(context, l.t('lt_never_w'), size: 13),
+                        ],
+                      ],
                     ],
                   ),
                 ),
+              ),
+              Tour.step(
+                Tour.stA11y,
+                l.page('tour'),
+                'tour_st_a11y',
+                AutofillCard(vm: vm),
               ),
               const SizedBox(height: 14),
               Tour.step(
