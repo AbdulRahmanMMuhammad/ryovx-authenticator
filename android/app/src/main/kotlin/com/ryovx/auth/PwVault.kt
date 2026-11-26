@@ -36,7 +36,7 @@ class PwVault(context: Context) {
         save(list)
     }
 
-    fun open(password: CharArray): List<Account>? {
+    fun open(password: CharArray, touchServices: Boolean = true): List<Account>? {
         if (!file.exists()) return null
         val raw = file.readBytes()
         if (raw.size < 24 + 12 + 16 || !raw.copyOfRange(0, 4).contentEquals(MAGIC)) return null
@@ -50,7 +50,7 @@ class PwVault(context: Context) {
             c.updateAAD(h)
             val plain = c.doFinal(raw, 36, raw.size - 36)
             val list = Codec.fromJson(plain)
-            Codec.services = Codec.servicesOf(plain)
+            if (touchServices) Codec.services = Codec.servicesOf(plain)
             key = k; header = h
             list
         } catch (e: Exception) { k.fill(0); null }
