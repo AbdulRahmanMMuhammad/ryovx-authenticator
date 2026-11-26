@@ -2,4 +2,5 @@
 <resources>
     <color name="window_bg">#F1F8F8</color>
     <color name="icon_bg">#05080A</color>
+	<color name="ic_launcher_background">#05080A</color>
 </resources>
