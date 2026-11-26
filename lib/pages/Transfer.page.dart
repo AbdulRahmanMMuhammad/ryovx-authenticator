@@ -5,6 +5,7 @@ import 'Import.page.dart';
 import 'Migrate.page.dart';
 import 'QrExport.page.dart';
 import 'Base.page.dart';
+import 'PlainImport.page.dart';
 import '../utils/Tour.utils.dart';
 import '../utils/Glass.utils.dart';
 import '../utils/Shared.utils.dart';
@@ -40,6 +41,7 @@ class TransferPage extends BasePage {
           (tc) => GPage(
             title: l.t('tr_title'),
             backLabel: l.t('back'),
+            trailing: Tour.help(tc, vm, [Tour.trExport, Tour.trImport]),
             children: [
               Tour.step(
                 Tour.trExport,
@@ -79,6 +81,14 @@ class TransferPage extends BasePage {
                       GButton(
                         l.t('tr_link_import'),
                         () => push(context, MigratePage(vm: vm)),
+                        primary: false,
+                      ),
+                      const SizedBox(height: 10),
+                      GButton(
+                        l.page('account').t('imp_plain'),
+                        vm.vaultError
+                            ? null
+                            : () => push(context, PlainImportPage(vm: vm)),
                         primary: false,
                       ),
                       const SizedBox(height: 10),
