@@ -2,13 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../cubit/Browse.cubit.dart';
+import '../cubit/Select.cubit.dart';
+
+import '../pages/Reorder.page.dart';
+import 'Shared.utils.dart';
 import 'Account.utils.dart';
 import 'Brands.utils.dart';
 import 'Glass.utils.dart';
 import 'Service.utils.dart';
 import 'Tour.utils.dart';
 import 'Vm.utils.dart';
+import '../cubit/Codes.cubit.dart';
 
 class ViewBar extends StatelessWidget {
   final Vm vm;
@@ -28,8 +35,8 @@ class ViewBar extends StatelessWidget {
       onTap: f,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        width: 44,
-        height: 38,
+        width: 48,
+        height: 48,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
           color: on ? accent : Colors.transparent,
@@ -52,35 +59,52 @@ class ViewBar extends StatelessWidget {
         Tour.step(
           Tour.views,
           l.page('tour'),
-          'tour_views',
+          'tour_views2',
           Glass(
             radius: 18,
             padding: const EdgeInsets.all(3),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                seg(
-                  context,
-                  CupertinoIcons.list_bullet,
-                  l.t('view_list'),
-                  vm.view == 'list',
-                  () => vm.setView('list'),
-                ),
-                seg(
-                  context,
-                  CupertinoIcons.square_grid_2x2,
-                  l.t('view_grid'),
-                  vm.view == 'grid',
-                  () => vm.setView('grid'),
-                ),
-                seg(
-                  context,
-                  CupertinoIcons.folder,
-                  l.t('view_svc'),
-                  vm.view == 'service',
-                  () => vm.setView('service'),
-                ),
-              ],
+            child: BlocBuilder<BrowseCubit, BrowseState>(
+              bloc: vm.browse,
+              builder: (context, st) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  seg(
+                    context,
+                    CupertinoIcons.list_bullet,
+                    l.t('view_list'),
+                    st.view == 'list',
+                    () => vm.setView('list'),
+                  ),
+                  seg(
+                    context,
+                    CupertinoIcons.square_grid_2x2,
+                    l.t('view_grid'),
+                    st.view == 'grid',
+                    () => vm.setView('grid'),
+                  ),
+                  seg(
+                    context,
+                    CupertinoIcons.folder,
+                    l.t('view_svc'),
+                    st.view == 'service',
+                    () => vm.setView('service'),
+                  ),
+                  seg(
+                    context,
+                    CupertinoIcons.sort_down,
+                    l.page('account').t('sort_az'),
+                    st.sort == 'az',
+                    vm.toggleSort,
+                  ),
+                  seg(
+                    context,
+                    CupertinoIcons.arrow_up_arrow_down,
+                    l.t('reorder'),
+                    false,
+                    () => push(context, ReorderPage(vm: vm)),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -132,8 +156,8 @@ class TagRow extends StatelessWidget {
         child: Press(
           onTap: f,
           child: SizedBox(
-            width: 44,
-            height: 44,
+            width: 48,
+            height: 48,
             child: Icon(i, color: accentFg, size: 24),
           ),
         ),
@@ -435,14 +459,21 @@ class AccountTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: vm.tickN,
-    builder: (context, _) => _inner(context),
+  Widget build(BuildContext context) => BlocBuilder<CodesCubit, CodesState>(
+    bloc: vm.acc,
+    builder: (context, _) => BlocBuilder<ListCubit, ListState>(
+      bloc: vm.list,
+      buildWhen: (a, b) =>
+          a.selected.contains(item.id) != b.selected.contains(item.id) ||
+          a.selected.isEmpty != b.selected.isEmpty,
+      builder: (context, _) => _inner(context),
+    ),
   );
 
   Widget _inner(BuildContext context) {
     final ci = vm.codes[item.id];
-    final code = ci?.code ?? '';
+    final hidden = vm.codeHidden(item.id);
+    final code = hidden ? '' : (ci?.code ?? '');
     final hotp = item.type == 'hotp';
     final low = !hotp && (ci?.left ?? 99) <= 5;
     final sel = vm.selected.contains(item.id);
@@ -450,11 +481,15 @@ class AccountTile extends StatelessWidget {
     return Semantics(
       container: true,
       selected: sel,
-      label: '${item.display}. ${code.split('').join(' ')}',
+      label: hidden
+          ? '${item.display}. ${vm.l.t('hidden_code')}'
+          : '${item.display}. ${code.split('').join(' ')}',
       child: Press(
         onTap: selecting
             ? () => vm.toggle(item.id)
-            : (code.isEmpty ? null : () => vm.copy(code)),
+            : (hidden
+                  ? () => vm.revealCode(item.id)
+                  : (code.isEmpty ? null : () => vm.copy(code))),
         onLong: () => vm.toggle(item.id),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -500,7 +535,7 @@ class AccountTile extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        _g(code),
+                        hidden ? '••• •••' : _g(code),
                         style: TextStyle(
                           fontSize: 26,
                           fontWeight: FontWeight.w700,
@@ -547,15 +582,19 @@ class AccountTile extends StatelessWidget {
                       ),
                     const Spacer(),
                     if (!selecting)
-                      Press(
-                        onTap: () =>
-                            showAccountSheet(context, vm, item, onDelete),
-                        child: SizedBox(
-                          width: 40,
-                          height: 40,
-                          child: Icon(
-                            CupertinoIcons.ellipsis,
-                            color: Theme.of(context).hintColor,
+                      Semantics(
+                        button: true,
+                        label: vm.l.t('menu'),
+                        child: Press(
+                          onTap: () =>
+                              showAccountSheet(context, vm, item, onDelete),
+                          child: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: Icon(
+                              CupertinoIcons.ellipsis,
+                              color: Theme.of(context).hintColor,
+                            ),
                           ),
                         ),
                       ),
