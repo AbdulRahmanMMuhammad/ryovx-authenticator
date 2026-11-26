@@ -17,7 +17,10 @@ class Account(
     val type: String = "totp",
     var counter: Long = 0,
     var tags: List<String> = emptyList(),
+    var note: String = "",
 ) {
+    fun copyOf() = Account(id, issuer, name, secret.copyOf(), algo, digits, period, type, counter, tags, note)
+
     fun sameKeyAs(o: Account) = issuer == o.issuer && name == o.name && secret.contentEquals(o.secret)
 
     fun code(now: Long): String = when (type) {
@@ -82,6 +85,7 @@ object Codec {
             put("digits", a.digits); put("period", a.period)
             put("type", a.type); put("counter", a.counter)
             put("tags", JSONArray(a.tags))
+            if (a.note.isNotBlank()) put("note", a.note)
         })
         val root = JSONObject().put("v", 3).put("accounts", arr)
         val sv = cleanServices(services)
@@ -106,6 +110,7 @@ object Codec {
                 algo = runCatching { Algo.valueOf(o.optString("algo", "SHA1")) }.getOrDefault(Algo.SHA1),
                 digits = digits, period = period, type = type, counter = o.optLong("counter", 0),
                 tags = o.optJSONArray("tags")?.let { t -> (0 until t.length()).map { t.getString(it) }.filter { it.isNotBlank() }.distinct() } ?: emptyList(),
+                note = o.optString("note").trim().take(500),
             ))
         }
         return out
@@ -147,7 +152,7 @@ object OtpUri {
             "SHA1" -> Algo.SHA1; "SHA256" -> Algo.SHA256; "SHA512" -> Algo.SHA512; else -> return null
         }
         if (issuer.isBlank() && name.isBlank()) return null
-        val type = if (kind == "totp" && issuer.equals("Steam", true) && digits == 5) "steam" else kind
+        val type = if (kind == "totp" && digits == 5 && (params["ryovxtype"] == "steam" || issuer.equals("Steam", true))) "steam" else kind
         return Account(issuer = issuer, name = name, secret = secret, algo = algo, digits = digits, period = period,
             type = type, counter = params["counter"]?.toLongOrNull() ?: 0)
     }
