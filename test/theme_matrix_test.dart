@@ -54,6 +54,7 @@ void main() {
               setup: (f) {
                 f.prefs['lock'] = lock;
                 f.prefs['theme'] = th;
+                f.prefs['backup'] = '${DateTime.now().millisecondsSinceEpoch}';
               },
             );
             if (lock == 'password') {
@@ -95,7 +96,10 @@ void main() {
   testWidgets('system brightness change follows at runtime', (t) async {
     t.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
-    await ft.boot(t, setup: (f) => f.prefs['lock'] = 'none');
+    await ft.boot(t, setup: (f) {
+      f.prefs['lock'] = 'none';
+      f.prefs['backup'] = '${DateTime.now().millisecondsSinceEpoch}';
+    });
     var e = t.element(find.text('Add account'));
     expect(Theme.of(e).brightness, Brightness.light);
     t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
