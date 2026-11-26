@@ -41,6 +41,43 @@ class _OnboardingState extends BasePageState<Onboarding> {
     super.dispose();
   }
 
+  Widget _dots(BuildContext context, OnboardingController c) =>
+      ListenableBuilder(
+        listenable: c,
+        builder: (_, _) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < c.pageCount; i++)
+              Semantics(
+                button: true,
+                selected: i == c.page,
+                label: '${i + 1} / ${c.pageCount}',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => c.animateToPage(i),
+                  child: SizedBox(
+                    width: 36,
+                    height: 48,
+                    child: Center(
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: i == c.page ? 22 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: i == c.page
+                              ? accent
+                              : accent.withValues(alpha: 0.3),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+
   Widget _forward(BuildContext context, OnboardingController c) {
     final l = vm.l;
     final last = c.isLast;
@@ -145,6 +182,7 @@ class _OnboardingState extends BasePageState<Onboarding> {
       showSkip: false,
       persistenceEnabled: false,
       onFinish: () {},
+      indicatorBuilder: _dots,
       nextBuilder: _forward,
       finishBuilder: _forward,
       pages: [
@@ -174,7 +212,7 @@ class _OnboardingState extends BasePageState<Onboarding> {
             Icon(
               CupertinoIcons.arrow_right_arrow_left_circle_fill,
               size: 96,
-              color: accentFg,
+              color: fgOf(context),
             ),
           ),
         ),
@@ -227,7 +265,7 @@ class _OnboardingState extends BasePageState<Onboarding> {
                   on
                       ? CupertinoIcons.checkmark_circle_fill
                       : CupertinoIcons.circle,
-                  color: on ? accentFg : Theme.of(context).hintColor,
+                  color: on ? fgOf(context) : Theme.of(context).hintColor,
                   size: 26,
                 ),
               ],
@@ -310,7 +348,7 @@ Widget featureList(BuildContext context, Vm vm) {
     child: Glass(
       child: Row(
         children: [
-          Icon(i, color: accentFg, size: 34),
+          Icon(i, color: fgOf(context), size: 34),
           const SizedBox(width: 16),
           Expanded(
             child: Column(
