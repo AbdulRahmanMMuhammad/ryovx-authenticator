@@ -83,4 +83,11 @@ object B64 {
 object LockPolicy {
     fun afterWipe(prev: String): String = if (prev == "none") "none" else "device"
     fun authFor(mode: String): Boolean = mode == "device"
+    private val allowed = setOf(15L, 60L, 300L, 900L, 1800L, 3600L)
+    fun delayMs(v: String?): Long = when {
+        v == "never" -> -1L
+        v != null && v.toLongOrNull() in allowed -> v.toLong() * 1000L
+        else -> 0L
+    }
+    fun expired(delayMs: Long, elapsedMs: Long): Boolean = delayMs >= 0 && elapsedMs >= delayMs
 }
