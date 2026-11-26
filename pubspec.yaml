@@ -1,7 +1,7 @@
 name: ryovx_auth
 description: Ryovx Authenticator
 publish_to: none
-version: 1.0.0+20
+version: 1.0.0+27
 
 environment:
   sdk: ^3.14.0
@@ -12,13 +12,11 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   qr_flutter: ^4.1.0
+  flutter_bloc: ^9.1.1
   cupertino_icons: ^1.0.8
   liquid_glass_widgets: ^1.21.0
   onboarding_view: ^1.0.1
   showcase_tutorial: ^1.15.1
-  animations: ^3.0.0
-  flutter_physics: ^0.2.3
-
 flutter:
   uses-material-design: true
   assets:
@@ -29,3 +27,13 @@ flutter:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_launcher_icons: ^0.14.4
+
+flutter_launcher_icons:
+  android: ic_launcher
+  ios: false
+  image_path: assets/icon/legacy.png
+  min_sdk_android: 24
+  adaptive_icon_background: "#05080A"
+  adaptive_icon_foreground: assets/icon/foreground.png
+  adaptive_icon_monochrome: assets/icon/mono.png
