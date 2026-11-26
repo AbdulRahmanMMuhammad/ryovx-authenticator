@@ -54,7 +54,10 @@ class Gate(private val ctx: Context) {
         return c
     }
 
+    @Volatile var inCredential = false
+
     fun onCredentialResult(resultCode: Int) {
+        inCredential = false
         val cb = pendingLegacy
         pendingLegacy = null
         if (cb == null) return
@@ -73,11 +76,13 @@ class Gate(private val ctx: Context) {
         if (act == null || intent == null) { lastError = "unavailable"; onResult(false); return }
         pendingLegacy = onResult
         pendingStrong = strong
+        inCredential = true
         try {
             @Suppress("DEPRECATION")
             act.startActivityForResult(intent, REQUEST_CODE)
         } catch (e: Exception) {
             pendingLegacy = null
+            inCredential = false
             lastError = e.javaClass.simpleName
             onResult(false)
         }
