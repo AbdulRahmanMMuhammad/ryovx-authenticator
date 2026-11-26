@@ -12,6 +12,10 @@ import 'package:ryovx_auth/utils/Glass.utils.dart';
 import 'package:ryovx_auth/utils/Vm.utils.dart';
 import 'package:ryovx_auth/utils/Service.utils.dart';
 import 'package:ryovx_auth/utils/Tour.utils.dart';
+import 'package:ryovx_auth/pages/Add.page.dart';
+import 'package:ryovx_auth/pages/Home.page.dart';
+import 'package:ryovx_auth/pages/Settings.page.dart';
+import 'package:ryovx_auth/pages/Transfer.page.dart';
 
 const ch = MethodChannel('ryovx/core');
 
@@ -51,6 +55,7 @@ class Fake {
     },
   ];
   final prefs = <String, String>{'onboarded': 'yes'};
+  int? leftSecs;
 
   Future<dynamic> handle(MethodCall m) async {
     calls.add(m.method);
@@ -83,7 +88,8 @@ class Fake {
                   : a['type'] == 'hotp'
                   ? '287082'
                   : '492039',
-              'left': a['type'] == 'hotp' ? 0 : 17,
+              'left': a['type'] == 'hotp' ? 0 : (leftSecs ?? 17),
+              'next': a['type'] == 'totp' ? '555111' : '',
               'period': a['type'] == 'hotp' ? 0 : 30,
             },
         ];
@@ -96,6 +102,15 @@ class Fake {
           m.arguments['ids'] ?? [m.arguments['id']],
         );
         accts = accts.where((a) => !ids.contains(a['id'])).toList();
+        return {'ok': true};
+      case 'update':
+        for (final a in accts) {
+          if (a['id'] == m.arguments['id']) {
+            a['issuer'] = m.arguments['issuer'];
+            a['name'] = m.arguments['name'];
+            if (m.arguments['note'] != null) a['note'] = m.arguments['note'];
+          }
+        }
         return {'ok': true};
       case 'setTags':
         final ids = List<String>.from(m.arguments['ids']);
@@ -141,8 +156,10 @@ class Fake {
           'reauth': prefs['reauth'] ?? 'on',
           'onboarded': prefs['onboarded'] ?? 'no',
           'tags': prefs['tags'] ?? '',
-          'consent': prefs['consent'] ?? 'legal-v3',
+          'consent': prefs['consent'] ?? 'legal-v4',
           'svc': prefs['svc'] ?? '',
+          'hide': prefs['hide'] ?? 'off',
+          'backup': prefs['backup'] ?? '',
         };
       case 'getServices':
         return {'ok': true, 'svc': svcStore};
@@ -209,9 +226,21 @@ Future<void> openAdd(WidgetTester t) async {
 }
 
 Future<void> tap(WidgetTester t, Finder f) async {
-  await t.ensureVisible(f);
+  var none = false;
+  try {
+    none = f.evaluate().isEmpty;
+  } catch (_) {
+    none = true;
+  }
+  if (none && find.byType(Scrollable).evaluate().isNotEmpty) {
+    await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).last);
+  }
+  final e = t.element(f.first);
+  if (Scrollable.maybeOf(e) != null) {
+    await Scrollable.ensureVisible(e, alignment: .5);
+  }
   await t.pump();
-  await t.tap(f);
+  await t.tap(f.first);
   await settle(t, 500);
 }
 
@@ -251,7 +280,7 @@ void main() {
       await tap(t, find.text('قرأت وأوافق').at(0));
       await tap(t, find.text('قرأت وأوافق').at(1));
       await tap(t, find.text('متابعة'));
-      expect(f.prefs['consent'], 'legal-v3');
+      expect(f.prefs['consent'], 'legal-v4');
       expect(find.text('هل لديك Google Authenticator؟'), findsOneWidget);
       await tap(t, find.text('لا، ابدأ من جديد'));
       expect(f.prefs['onboarded'], 'yes');
@@ -498,7 +527,7 @@ void main() {
     final f = await boot(t);
     await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
     await tap(t, find.text('Settings'));
-    await tap(t, find.text('App password').first);
+    await tap(t, find.text('App password'));
     final fields = find.byType(EditableText);
     await t.enterText(fields.at(0), 'short');
     await t.enterText(fields.at(1), 'short');
@@ -547,7 +576,7 @@ void main() {
     await tap(t, find.text('I have read and agree').at(0));
     await tap(t, find.text('I have read and agree').at(1));
     await tap(t, find.text('Continue'));
-    expect(f.prefs['consent'], 'legal-v3');
+    expect(f.prefs['consent'], 'legal-v4');
     expect(find.textContaining('Example'), findsWidgets);
     await end(t);
   });
@@ -712,7 +741,48 @@ void main() {
     },
   );
 
-  testWidgets('one guided tour covers every page with five demo accounts', (
+  testWidgets('other-apps page warns that plain exports are unencrypted', (
+    t,
+  ) async {
+    await boot(t);
+    await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
+    await tap(t, find.text('Transfer Codes'));
+    await tap(t, find.text('Import from Aegis, 2FAS or andOTP'));
+    expect(find.textContaining('NOT encrypted'), findsOneWidget);
+    expect(find.text('Aegis file', skipOffstage: false), findsOneWidget);
+    await t.scrollUntilVisible(find.text('andOTP file'), 200);
+    expect(find.text('2FAS file'), findsOneWidget);
+    expect(find.text('andOTP file'), findsOneWidget);
+    await end(t);
+  });
+
+  testWidgets('backup reminder shows until snoozed', (t) async {
+    await boot(t);
+    expect(find.text('Back up your accounts'), findsOneWidget);
+    await tap(t, find.text('Remind me in 7 days'));
+    expect(find.text('Back up your accounts'), findsNothing);
+    await end(t);
+  });
+
+  testWidgets('hide codes setting masks codes until tapped', (t) async {
+    await boot(t, setup: (f) => f.prefs['hide'] = 'on');
+    expect(find.text('••• •••'), findsWidgets);
+    await tap(t, find.text('••• •••').first);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('••• •••'), findsWidgets);
+    await end(t);
+  });
+
+  testWidgets('next code preview appears only in the last seconds', (t) async {
+    await boot(t);
+    expect(find.textContaining('555 111'), findsNothing);
+    await end(t);
+    await boot(t, setup: (f) => f.leftSecs = 4);
+    expect(find.textContaining('555 111'), findsWidgets);
+    await end(t);
+  });
+
+  testWidgets('guided tour stays on Home and ends without navigating', (
     t,
   ) async {
     await boot(t);
@@ -721,37 +791,46 @@ void main() {
     await settle(t, 800);
     await t.pump(const Duration(seconds: 2));
     expect(find.byType(AccountCard), findsWidgets);
-    final seen = <String>{};
-    for (var i = 0; i < 30; i++) {
-      for (final k in [
-        'Find an account by service name or account name.',
-        'Scan a QR code',
-        'Other authenticator apps',
-        'Ryovx encrypted backup',
-        'Danger zone',
-      ]) {
-        if (find.text(k).evaluate().isNotEmpty) seen.add(k);
-      }
-      if (seen.length >= 4 && find.text('Danger zone').evaluate().length > 1) {
-        final sc = find.byType(Showcase);
-        if (sc.evaluate().isNotEmpty)
-          ShowCaseWidget.of(t.element(sc.first)).next();
-        await settle(t, 600);
-        await t.pump(const Duration(seconds: 1));
-        break;
-      }
+    for (var i = 0; i < 12; i++) {
       final sc = find.byType(Showcase);
-      if (sc.evaluate().isNotEmpty)
-        ShowCaseWidget.of(t.element(sc.first)).next();
-      await settle(t, 600);
+      if (sc.evaluate().isEmpty) break;
+      ShowCaseWidget.of(t.element(sc.first)).next();
+      await settle(t, 400);
       await t.pump(const Duration(seconds: 1));
+      expect(find.byType(SettingsPage), findsNothing);
+      expect(find.byType(AddPage), findsNothing);
+      expect(find.byType(TransferPage), findsNothing);
     }
-    expect(
-      seen.contains('Danger zone') && seen.length >= 4,
-      true,
-      reason: seen.toString(),
-    );
     await t.pump(const Duration(seconds: 2));
+    expect(Tour.active, false);
+    expect(find.byType(Home), findsOneWidget);
+    await end(t);
+  });
+
+  testWidgets('dragging an account saves a custom order', (t) async {
+    final f = await boot(t);
+    await tap(t, find.byIcon(CupertinoIcons.arrow_up_arrow_down));
+    await settle(t, 600);
+    expect(find.byType(ReorderableListView), findsOneWidget);
+    t.widget<ReorderableListView>(find.byType(ReorderableListView)).onReorder!(0, 2);
+    await t.pump(const Duration(seconds: 1));
+    expect(f.prefs['order'], isNotNull);
+    expect((f.prefs['order'] as String).split(',').length, greaterThan(1));
+    await end(t);
+  });
+
+  testWidgets('settings page tour starts only from its help button', (t) async {
+    await boot(t);
+    await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
+    await tap(t, find.text('Settings'));
+    await settle(t, 600);
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(find.byType(Showcase), findsWidgets);
+    await t.pump(const Duration(seconds: 2));
+    await tap(t, find.byIcon(CupertinoIcons.question_circle));
+    await settle(t, 800);
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(SettingsPage), findsOneWidget);
     await end(t);
   });
 }
