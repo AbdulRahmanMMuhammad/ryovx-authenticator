@@ -10,6 +10,8 @@ import android.os.PersistableBundle
 import android.os.Bundle
 import android.security.keystore.UserNotAuthenticatedException
 import android.view.WindowManager
+import java.util.concurrent.Executors
+import java.util.concurrent.locks.ReentrantLock
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -20,24 +22,36 @@ class MainActivity : FlutterActivity() {
     private lateinit var gate: Gate
     private lateinit var pw: PwVault
     private var external = false
-    private var fails: Int
-        get() = prefs().getInt("pw_fails", 0)
-        set(v) { prefs().edit().putInt("pw_fails", v).apply() }
-    private var lockedUntil: Long
-        get() = prefs().getLong("pw_locked_until", 0L)
-        set(v) { prefs().edit().putLong("pw_locked_until", v).apply() }
+    private val lockout by lazy { PwLockout(PrefLockStore(prefs())) }
     private val lockHandler = Handler(Looper.getMainLooper())
     private val externalLock = Runnable {
-        if (external) {
+        if (external || gate.inCredential) {
             external = false
+            gate.inCredential = false
             wipe()
             if (::ch.isInitialized) ch.invokeMethod("locked", null)
         }
     }
     private lateinit var ch: MethodChannel
-    private var accounts: List<Account> = emptyList()
-    private var open = false
-    private var vaultError = false
+    @Volatile private var accounts: List<Account> = emptyList()
+    @Volatile private var open = false
+    @Volatile private var vaultError = false
+    @Volatile private var epoch = 0
+    private val io = Executors.newSingleThreadExecutor()
+    private val stateLock = ReentrantLock()
+    private val lockTimer = object : Timer {
+        override fun after(ms: Long, r: Runnable) { lockHandler.postDelayed(r, ms) }
+        override fun cancel(r: Runnable) { lockHandler.removeCallbacks(r) }
+    }
+    private val queue = SerialQueue(lockTimer, 120_000L)
+
+    private fun <T> bg(work: () -> T, fallback: T, done: (T) -> Unit) {
+        io.execute {
+            val v = try { work() } catch (e: Throwable) { fallback }
+            lockHandler.post { done(v) }
+        }
+    }
+
     private var pendingExport: ByteArray? = null
     private var pendingImport: ByteArray? = null
     private var pendingScan: MethodChannel.Result? = null
@@ -45,6 +59,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        io.execute { try { java.security.KeyStore.getInstance("AndroidKeyStore").load(null); javax.crypto.Cipher.getInstance("AES/GCM/NoPadding") } catch (e: Exception) {} }
         vault = Vault(applicationContext, getSharedPreferences("ryovx_prefs", MODE_PRIVATE).getString("lock", "device") == "device")
         gate = Gate(this)
         pw = PwVault(applicationContext)
@@ -65,42 +80,83 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun wipe() {
-        for (a in accounts) a.secret.fill(0)
-        accounts = emptyList(); open = false
-        Codec.services = ""
-        pw.close()
+        stateLock.lock()
+        try {
+            epoch++
+            pendingExport?.fill(0); pendingExport = null
+            pendingImport?.fill(0); pendingImport = null
+            for (a in accounts) a.secret.fill(0)
+            accounts = emptyList(); open = false
+            Codec.services = ""
+            pw.close()
+        } finally { stateLock.unlock() }
+    }
+
+    private var stoppedAt = -1L
+    private var stoppedDelay = 0L
+    private val bgLock = Runnable { lockNow() }
+
+    private fun lockNow() {
+        lockHandler.removeCallbacks(bgLock)
+        stoppedAt = -1L
+        wipe()
+        if (::ch.isInitialized) ch.invokeMethod("locked", null)
     }
 
     override fun onStart() {
         super.onStart()
         lockHandler.removeCallbacks(externalLock)
+        lockHandler.removeCallbacks(bgLock)
+        external = false
+        if (stoppedAt >= 0) {
+            val gone = android.os.SystemClock.elapsedRealtime() - stoppedAt
+            val d = stoppedDelay
+            stoppedAt = -1L
+            if (open && LockPolicy.expired(d, gone)) lockNow()
+        }
     }
 
     override fun onStop() {
         super.onStop()
-        if (external) {
+        if (external || gate.inCredential) {
             lockHandler.removeCallbacks(externalLock)
             lockHandler.postDelayed(externalLock, 180_000L)
             return
         }
-        wipe()
-        if (::ch.isInitialized) ch.invokeMethod("locked", null)
+        val d = LockPolicy.delayMs(prefs().getString("ltime", "now"))
+        if (d == 0L || !open) { lockNow(); return }
+        stoppedAt = android.os.SystemClock.elapsedRealtime()
+        stoppedDelay = d
+        if (d > 0) lockHandler.postDelayed(bgLock, d)
     }
 
     private fun persist(list: List<Account>, title: String, done: (Boolean, String?) -> Unit) {
         if (vaultError) { done(false, "vault"); return }
-        if (pwMode()) {
-            try { pw.save(list); accounts = list; done(true, null) } catch (e: Exception) { done(false, "save") }
-            return
+        val plain = try { Codec.toJson(list) } catch (e: Exception) { done(false, "save"); return }
+        val usePw = pwMode()
+        val at = epoch
+        fun write(): String? {
+            stateLock.lock()
+            return try {
+                if (at != epoch) "save"
+                else {
+                    if (usePw) pw.save(list) else vault.saveBytes(plain)
+                    null
+                }
+            } catch (e: UserNotAuthenticatedException) {
+                if (usePw) "save" else "auth"
+            } catch (e: Exception) { "save" } finally { stateLock.unlock() }
         }
-        try {
-            vault.save(list); accounts = list; done(true, null)
-        } catch (e: UserNotAuthenticatedException) {
-            gate.prompt(title, false) { ok ->
-                if (!ok) done(false, gate.lastError ?: "auth")
-                else try { vault.save(list); accounts = list; done(true, null) } catch (e: Exception) { done(false, "save") }
-            }
-        } catch (e: Exception) { done(false, "save") }
+        fun commit() { if (at == epoch) accounts = list }
+        bg(::write, "save") { err ->
+            if (err == null) { commit(); done(true, null) }
+            else if (err == "auth") {
+                gate.prompt(title, false) { ok ->
+                    if (!ok) done(false, gate.lastError ?: "auth")
+                    else bg(::write, "save") { e2 -> if (e2 == null) { commit(); done(true, null) } else done(false, "save") }
+                }
+            } else done(false, err)
+        }
     }
 
     private fun sens(title: String, call: MethodCall, force: Boolean, cb: (Boolean) -> Unit) {
@@ -118,12 +174,24 @@ class MainActivity : FlutterActivity() {
         } else gate.prompt(title, true, cb)
     }
 
+    private fun snapshot(at: Int, ids: List<String>?): List<Account>? {
+        stateLock.lock()
+        try {
+            if (!open || at != epoch) return null
+            return pick(ids).map { it.copyOf() }
+        } finally { stateLock.unlock() }
+    }
+
+    private fun zero(l: List<Account>) { for (a in l) a.secret.fill(0) }
+
     private fun pick(ids: List<String>?): List<Account> =
         if (ids == null || ids.isEmpty()) accounts else accounts.filter { it.id in ids }
 
     private fun wipeStorage(): String {
+        epoch++
         val next = LockPolicy.afterWipe(mode())
-        vault.reset(); pw.delete()
+        stateLock.lock()
+        try { vault.reset(); pw.delete() } finally { stateLock.unlock() }
         prefs().edit().putString("lock", next).commit()
         vault.auth = LockPolicy.authFor(next)
         accounts = emptyList(); vaultError = false
@@ -131,31 +199,44 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun loadVault(r: MethodChannel.Result) {
-        try {
-            accounts = vault.load(); vaultError = false; open = true
-            val recovered = if (vault.auth) "device" else "none"
-            if (mode() != "password" && mode() != recovered) prefs().edit().putString("lock", recovered).commit()
-            r.success(mapOf("ok" to true, "vaultError" to false))
-        } catch (e: UserNotAuthenticatedException) {
-            r.success(mapOf("ok" to false, "err" to "auth"))
-        } catch (e: Exception) {
-            accounts = emptyList(); vaultError = true; open = true
-            r.success(mapOf("ok" to true, "vaultError" to true))
+        val at = epoch
+        bg({
+            try { Pair(vault.load(), null as Exception?) } catch (e: Exception) { Pair(null, e) }
+        }, Pair(null, RuntimeException())) { res ->
+            val l = res.first
+            val e = res.second
+            if (l != null && at == epoch) {
+                accounts = l; vaultError = false; open = true
+                val recovered = if (vault.auth) "device" else "none"
+                if (mode() != "password" && mode() != recovered) prefs().edit().putString("lock", recovered).apply()
+                r.success(mapOf("ok" to true, "vaultError" to false))
+            } else if (e is UserNotAuthenticatedException) {
+                r.success(mapOf("ok" to false, "err" to "auth"))
+            } else if (e != null) {
+                accounts = emptyList(); vaultError = true; open = true
+                r.success(mapOf("ok" to true, "vaultError" to true))
+            } else r.success(mapOf("ok" to false, "err" to "locked"))
         }
     }
 
     private fun merge(add: List<Account>): List<Account> =
         accounts + add.filter { n -> accounts.none { it.sameKeyAs(n) } }
 
+    private val ordered = setOf("add", "delete", "setTags", "update", "hotpNext", "migrate", "setServices", "importGo")
+
     private fun handle(call: MethodCall, r: MethodChannel.Result) {
+        if (call.method in ordered) queue.add(r) { rr -> dispatch(call, rr) }
+        else dispatch(call, r)
+    }
+
+    private fun dispatch(call: MethodCall, r: MethodChannel.Result) {
         val title = call.argument<String>("title") ?: ""
         when (call.method) {
             "status" -> r.success(mapOf("secure" to (pwMode() || noLock() || gate.secure()), "open" to open, "vaultError" to vaultError,
-                "mode" to mode(), "wait" to (maxOf(0L, lockedUntil - System.currentTimeMillis() + 999) / 1000)))
+                "mode" to mode(), "wait" to lockout.waitSeconds()))
             "unlock" -> {
                 if (pwMode()) {
-                    val now = System.currentTimeMillis()
-                    if (now < lockedUntil) { r.success(mapOf("ok" to false, "err" to "wait", "wait" to ((lockedUntil - now + 999) / 1000))); return }
+                    if (lockout.blocked()) { r.success(mapOf("ok" to false, "err" to "wait", "wait" to lockout.waitSeconds())); return }
                     if (!pw.exists()) { accounts = emptyList(); vaultError = true; open = true; r.success(mapOf("ok" to true, "vaultError" to true)); return }
                     val chars = (call.argument<String>("pw") ?: "").toCharArray()
                     Thread {
@@ -163,11 +244,10 @@ class MainActivity : FlutterActivity() {
                         chars.fill('0')
                         runOnUiThread {
                             if (l == null) {
-                                fails += 1
-                                if (fails >= 5) lockedUntil = System.currentTimeMillis() + minOf(900_000L, 30_000L shl minOf(fails - 5, 5))
-                                r.success(mapOf("ok" to false, "err" to "badpw", "wait" to (maxOf(0L, lockedUntil - System.currentTimeMillis() + 999) / 1000)))
+                                lockout.fail()
+                                r.success(mapOf("ok" to false, "err" to "badpw", "wait" to lockout.waitSeconds()))
                             } else {
-                                fails = 0; lockedUntil = 0
+                                lockout.ok()
                                 accounts = l; vaultError = false; open = true
                                 r.success(mapOf("ok" to true, "vaultError" to false))
                             }
@@ -183,11 +263,12 @@ class MainActivity : FlutterActivity() {
                 }
             }
             "lock" -> { wipe(); r.success(true) }
-            "list" -> r.success(accounts.map { mapOf("id" to it.id, "issuer" to it.issuer, "name" to it.name, "type" to it.type, "tags" to it.tags) })
+            "list" -> r.success(accounts.map { mapOf("id" to it.id, "issuer" to it.issuer, "name" to it.name, "type" to it.type, "tags" to it.tags, "note" to it.note) })
             "codes" -> {
                 val now = System.currentTimeMillis()
                 r.success(accounts.map {
                     mapOf("id" to it.id, "code" to it.code(now), "left" to it.left(now),
+                        "next" to (if (it.type == "totp") it.code(now + it.period * 1000L) else ""),
                         "period" to (if (it.type == "steam") 30 else if (it.type == "hotp") 0 else it.period))
                 })
             }
@@ -241,10 +322,12 @@ class MainActivity : FlutterActivity() {
                 if (accounts.any { it !== a && it.issuer == issuer && it.name == name && it.secret.contentEquals(a.secret) }) { r.success(mapOf("ok" to false, "err" to "dup")); return }
                 val bi = a.issuer
                 val bn = a.name
+                val bnote = a.note
                 a.issuer = issuer
                 a.name = name
+                call.argument<String>("note")?.let { a.note = it.trim().take(500) }
                 persist(accounts, title) { ok, err ->
-                    if (!ok) { a.issuer = bi; a.name = bn }
+                    if (!ok) { a.issuer = bi; a.name = bn; a.note = bnote }
                     r.success(mapOf("ok" to ok, "err" to err))
                 }
             }
@@ -264,11 +347,14 @@ class MainActivity : FlutterActivity() {
             }
             "export" -> {
                 val pw = call.argument<String>("pw") ?: ""
-                val sel = pick(call.argument<List<String>>("ids"))
-                if (!open || sel.isEmpty() || pw.length < 10) { r.success(mapOf("ok" to false, "err" to "invalid")); return }
+                val ids = call.argument<List<String>>("ids")
+                if (!open || pick(ids).isEmpty() || pw.length < 10) { r.success(mapOf("ok" to false, "err" to "invalid")); return }
+                val at = epoch
                 sens(title, call, false) { ok ->
                     if (!ok) { r.success(mapOf("ok" to false, "err" to gate.lastError)); return@sens }
-                    val plain = try { Codec.toJson(sel) } catch (e: Exception) { null }
+                    val sel = snapshot(at, ids)
+                    if (sel == null || sel.isEmpty()) { r.success(mapOf("ok" to false, "err" to "locked")); return@sens }
+                    val plain = try { Codec.toJson(sel) } catch (e: Exception) { null } finally { zero(sel) }
                     if (plain == null) { r.success(mapOf("ok" to false, "err" to "crypto")); return@sens }
                     Thread {
                         val chars = pw.toCharArray()
@@ -288,6 +374,57 @@ class MainActivity : FlutterActivity() {
                         }
                     }.start()
                 }
+            }
+            "plainExport" -> {
+                val fmt = call.argument<String>("format") ?: ""
+                val ids = call.argument<List<String>>("ids")
+                val name = PlainFormats.formats[fmt]
+                if (!open || name == null || PlainFormats.usable(fmt, pick(ids)).isEmpty()) { r.success(mapOf("ok" to false, "err" to "invalid")); return }
+                val at = epoch
+                sens(title, call, true) { ok ->
+                    if (!ok) { r.success(mapOf("ok" to false, "err" to gate.lastError)); return@sens }
+                    val sel = snapshot(at, ids)
+                    if (sel == null) { r.success(mapOf("ok" to false, "err" to "locked")); return@sens }
+                    val data = try { PlainFormats.build(fmt, sel) } finally { zero(sel) }
+                    if (data == null) { r.success(mapOf("ok" to false, "err" to "invalid")); return@sens }
+                    val skipped = sel.size - PlainFormats.usable(fmt, sel).size
+                    pendingExport = data
+                    val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/json").putExtra(Intent.EXTRA_TITLE, name)
+                    external = true
+                    startActivityForResult(i, 11)
+                    r.success(mapOf("ok" to true, "skipped" to skipped))
+                }
+            }
+            "a11yState" -> {
+                val flat = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: ""
+                val me = android.content.ComponentName(this, RyovxA11y::class.java)
+                val on = flat.split(':').any { android.content.ComponentName.unflattenFromString(it) == me }
+                r.success(mapOf("ok" to true, "supported" to true, "enabled" to on))
+            }
+            "a11ySetup" -> {
+                external = true
+                val ok = try { startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)); true } catch (e: Exception) { false }
+                r.success(mapOf("ok" to ok))
+            }
+            "a11yOff" -> {
+                val s = A11yBridge.service
+                val ok = s != null && try { s.disableSelf(); true } catch (e: Exception) { false }
+                A11yBridge.clear()
+                r.success(mapOf("ok" to ok))
+            }
+            "vibrate" -> {
+                if (prefs().getString("haptic", "on") != "off") {
+                    try {
+                        val v = if (android.os.Build.VERSION.SDK_INT >= 31) getSystemService(android.os.VibratorManager::class.java).defaultVibrator
+                            else @Suppress("DEPRECATION") getSystemService(android.os.Vibrator::class.java)
+                        if (v != null && v.hasVibrator()) {
+                            if (android.os.Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createOneShot(35, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+                            else @Suppress("DEPRECATION") v.vibrate(35)
+                        }
+                    } catch (e: Exception) {}
+                }
+                r.success(true)
             }
             "pickImport" -> {
                 val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
@@ -344,14 +481,12 @@ class MainActivity : FlutterActivity() {
                 }, 30_000)
                 r.success(true)
             }
-            "resetVault" -> r.success(mapOf("ok" to true, "mode" to wipeStorage()))
+            "resetVault" -> bg(::wipeStorage, mode()) { m -> r.success(mapOf("ok" to true, "mode" to m)) }
             "eraseAll" -> {
                 if (!open) { r.success(mapOf("ok" to false, "err" to "locked")); return }
                 sens(title, call, true) { ok ->
                     if (!ok) r.success(mapOf("ok" to false, "err" to gate.lastError))
-                    else {
-                        r.success(mapOf("ok" to true, "mode" to wipeStorage()))
-                    }
+                    else bg(::wipeStorage, mode()) { m -> r.success(mapOf("ok" to true, "mode" to m)) }
                 }
             }
             "getPrefs" -> {
@@ -360,20 +495,23 @@ class MainActivity : FlutterActivity() {
                     "lock" to p.getString("lock", "device"), "reauth" to p.getString("reauth", "on"),
                     "onboarded" to p.getString("onboarded", "no"), "tags" to p.getString("tags", ""),
                     "consent" to p.getString("consent", "no"), "view" to p.getString("view", "list"),
-                    "anim" to p.getString("anim", "on"), "icons" to p.getString("icons", "on"), "svc" to p.getString("svc", "")))
+                    "anim" to p.getString("anim", "on"), "sort" to p.getString("sort", "added"), "icons" to p.getString("icons", "on"), "hide" to p.getString("hide", "off"), "big" to p.getString("big", "off"), "backup" to p.getString("backup", ""), "bsnooze" to p.getString("bsnooze", ""), "ltime" to p.getString("ltime", "now"), "haptic" to p.getString("haptic", "on"), "svc" to p.getString("svc", ""), "order" to p.getString("order", "")))
             }
             "setPref" -> {
                 val k = call.argument<String>("key") ?: ""
-                if (k !in setOf("theme", "lang", "reauth", "onboarded", "tags", "consent", "view", "icons", "svc", "anim")) { r.success(false); return }
+                if (k !in setOf("theme", "lang", "reauth", "onboarded", "tags", "consent", "view", "icons", "svc", "anim", "sort", "backup", "bsnooze", "hide", "big", "ltime", "haptic", "order")) { r.success(false); return }
                 prefs().edit().putString(k, call.argument<String>("value")).apply()
                 r.success(true)
             }
             "interopExport" -> {
-                val sel = pick(call.argument<List<String>>("ids"))
-                if (!open || sel.isEmpty()) { r.success(mapOf("ok" to false, "err" to "none")); return }
+                val ids = call.argument<List<String>>("ids")
+                if (!open || pick(ids).isEmpty()) { r.success(mapOf("ok" to false, "err" to "none")); return }
+                val at = epoch
                 sens(title, call, false) { ok ->
                     if (!ok) { r.success(mapOf("ok" to false, "err" to gate.lastError)); return@sens }
-                    val e = Migration.encode(sel)
+                    val sel = snapshot(at, ids)
+                    if (sel == null) { r.success(mapOf("ok" to false, "err" to "locked")); return@sens }
+                    val e = try { Migration.encode(sel) } finally { zero(sel) }
                     r.success(mapOf("ok" to e.links.isNotEmpty(), "links" to e.links, "skipped" to e.skipped, "err" to (if (e.links.isEmpty()) "none" else null)))
                 }
             }
@@ -439,16 +577,20 @@ class MainActivity : FlutterActivity() {
                 }
                 authed { ok ->
                     if (!ok) { np.fill('0'); r.success(mapOf("ok" to false, "err" to (gate.lastError ?: "canceled"))); return@authed }
+                    val snap = accounts
+                    val at = epoch
                     Thread {
+                        stateLock.lock()
                         val err = try {
+                            if (at != epoch) throw IllegalStateException("wiped")
                             if (target == "password") {
-                                pw.create(np, accounts)
+                                pw.create(np, snap)
                                 if (!prefs().edit().putString("lock", target).commit()) throw IllegalStateException("pref")
                                 File(filesDir, "vault.bin").delete()
                                 vault.dropKey(true); vault.dropKey(false)
                             } else {
                                 vault.auth = target == "device"
-                                vault.save(accounts)
+                                vault.save(snap)
                                 if (!prefs().edit().putString("lock", target).commit()) throw IllegalStateException("pref")
                                 vault.dropKey(target != "device")
                                 pw.delete()
@@ -458,6 +600,8 @@ class MainActivity : FlutterActivity() {
                             vault.auth = prev == "device"
                             if (prefs().getString("lock", "device") != target) "save:" + e.javaClass.simpleName else null
                         }
+ 
+                        stateLock.unlock()
                         np.fill('0')
                         runOnUiThread { r.success(mapOf("ok" to (err == null), "err" to err)) }
                     }.start()
@@ -474,8 +618,13 @@ class MainActivity : FlutterActivity() {
                 if (!open || !pwMode() || vaultError || np.size < PwVault.MIN_LENGTH) { np.fill('0'); r.success(mapOf("ok" to false, "err" to (if (np.size < PwVault.MIN_LENGTH) "pw_short" else "invalid"))); return }
                 sens(title, call, true) { ok ->
                     if (!ok) { np.fill('0'); r.success(mapOf("ok" to false, "err" to gate.lastError)); return@sens }
+                    val snap = accounts
+                    val at = epoch
                     Thread {
-                        val err = try { pw.create(np, accounts); null } catch (e: Exception) { "save" }
+                        stateLock.lock()
+                        val err = try {
+                            if (at != epoch) "save" else { pw.create(np, snap); null }
+                        } catch (e: Exception) { "save" } finally { stateLock.unlock() }
                         np.fill('0')
                         runOnUiThread { r.success(mapOf("ok" to (err == null), "err" to err)) }
                     }.start()
@@ -506,6 +655,7 @@ class MainActivity : FlutterActivity() {
             if (resultCode == RESULT_OK && uri != null && bytes != null) {
                 ok = try { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }; true } catch (e: Exception) { false }
             }
+            bytes?.fill(0)
             ch.invokeMethod("exported", if (resultCode != RESULT_OK) "cancel" else ok)
         } else if (requestCode == 12) {
             if (resultCode != RESULT_OK || uri == null) return
