@@ -1,4 +1,3 @@
-import 'package:flutter_physics/flutter_physics.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +9,8 @@ const accent = Color(0xFF087A80);
 Color accentFg = const Color(0xFF19E1E1);
 
 bool isDark(BuildContext c) => Theme.of(c).brightness == Brightness.dark;
+
+Color fgOf(BuildContext c) => isDark(c) ? const Color(0xFF19E1E1) : accent;
 
 class Backdrop extends StatelessWidget {
   final Widget child;
@@ -104,11 +105,6 @@ class Glass extends StatelessWidget {
   }
 }
 
-final _pressSpring = Spring.withBounce(
-  duration: const Duration(milliseconds: 380),
-  bounce: 0.3,
-);
-
 class Press extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -136,9 +132,9 @@ class _PressState extends State<Press> {
               widget.onTap!();
             },
       onLongPress: widget.onLong,
-      child: AScale(
+      child: AnimatedScale(
         scale: down && !MediaQuery.disableAnimationsOf(context) ? .96 : 1,
-        physics: _pressSpring,
+        duration: const Duration(milliseconds: 90),
         child: widget.child,
       ),
     );
