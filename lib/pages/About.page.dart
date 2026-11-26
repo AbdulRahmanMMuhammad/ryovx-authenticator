@@ -35,15 +35,6 @@ class AboutPage extends BasePage {
               ),
               const SizedBox(height: 10),
               Text(
-                'Ryovx',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  color: accentFg,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
                 l.t('app'),
                 style: const TextStyle(
                   fontSize: 16,
@@ -81,7 +72,7 @@ class AboutPage extends BasePage {
               const SizedBox(height: 10),
               Directionality(
                 textDirection: TextDirection.ltr,
-                child: hintText(context, '1.0.0 (20)', size: 13),
+                child: hintText(context, '1.0.0 (27)', size: 13),
               ),
             ],
           ),
