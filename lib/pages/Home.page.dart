@@ -7,6 +7,7 @@ import 'About.page.dart';
 import 'Add.page.dart';
 import 'Settings.page.dart';
 import 'Transfer.page.dart';
+import 'Export.page.dart';
 import 'Base.page.dart';
 import '../utils/Account.utils.dart';
 import '../utils/Browse.utils.dart';
@@ -296,7 +297,8 @@ class _HomeState extends BasePageState<Home> {
                         decoration: InputDecoration(
                           border: InputBorder.none,
                           hintText: l.t('search'),
-                          isCollapsed: true,
+                          isDense: false,
+                          contentPadding: EdgeInsets.symmetric(vertical: 13),
                         ),
                       ),
                     ),
@@ -313,7 +315,7 @@ class _HomeState extends BasePageState<Home> {
         Tour.step(
           Tour.menu,
           l.page('tour'),
-          'tour_menu',
+          'tour_menu2',
           Semantics(
             button: true,
             label: l.t('menu'),
@@ -432,6 +434,10 @@ class _HomeState extends BasePageState<Home> {
         } else {
           final list = vm.visible;
           void addAcc() => push(context, AddPage(vm: vm));
+          if (vm.backupDue) {
+            children.add(BackupBanner(vm: vm));
+            children.add(const SizedBox(height: 10));
+          }
           children.add(ViewBar(vm: vm));
           children.add(const SizedBox(height: 6));
           children.add(TagRow(vm: vm, onAddAccount: addAcc));
@@ -576,4 +582,34 @@ String groupOf(String c) {
   if (c.length == 6) return '${c.substring(0, 3)} ${c.substring(3)}';
   if (c.length == 8) return '${c.substring(0, 4)} ${c.substring(4)}';
   return c;
+}
+
+class BackupBanner extends StatelessWidget {
+  final Vm vm;
+  const BackupBanner({super.key, required this.vm});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = vm.l;
+    return Semantics(
+      container: true,
+      child: Glass(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              l.t('bk_t'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(vm.backupAt == 0 ? l.t('bk_never') : l.t('bk_old')),
+            const SizedBox(height: 10),
+            GButton(l.t('bk_go'), () => push(context, ExportPage(vm: vm))),
+            const SizedBox(height: 8),
+            GButton(l.t('bk_later'), vm.snoozeBackup, primary: false),
+          ],
+        ),
+      ),
+    );
+  }
 }
