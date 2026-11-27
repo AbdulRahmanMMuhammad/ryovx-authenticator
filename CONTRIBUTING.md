@@ -27,4 +27,4 @@ Thanks for helping with Ryovx Authenticator.
 3. Fill in the pull request template.
 4. Native code that touches the lock or vault gets a security review.
 
-By contributing you agree your work is released under the MIT License.
+This is a proprietary project owned by Ryovx. Contact the owner on WhatsApp (https://wa.me/@MsgRyovx) before starting work. Pull requests may be declined.
