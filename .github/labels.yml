@@ -1,0 +1,12 @@
+- name: bug
+  color: d73a4a
+- name: enhancement
+  color: a2eeef
+- name: triage
+  color: fbca04
+- name: translation
+  color: 0e8a16
+- name: dependencies
+  color: 0366d6
+- name: security
+  color: b60205
