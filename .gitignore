@@ -5,6 +5,7 @@ build/
 .idea/
 .flutter-plugins-dependencies
 local.properties
+key.properties
 keystore.properties
 android/keystore.properties
 android/local.properties
@@ -15,3 +16,16 @@ android/local.properties
 .packages
 .pub-cache/
 shots/
+android/key.properties
+android/app/*.jks
+*.p12
+*.pem
+*.pfx
+.env
+.env.*
+.DS_Store
+.vscode/
+*.log
+coverage/
+site/
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
