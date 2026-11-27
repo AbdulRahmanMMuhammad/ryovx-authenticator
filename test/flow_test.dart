@@ -15,6 +15,10 @@ import 'package:ryovx_auth/utils/Tour.utils.dart';
 import 'package:ryovx_auth/pages/Add.page.dart';
 import 'package:ryovx_auth/pages/Home.page.dart';
 import 'package:ryovx_auth/pages/Settings.page.dart';
+import 'package:ryovx_auth/pages/About.page.dart';
+import 'package:ryovx_auth/pages/Migrate.page.dart';
+import 'package:ryovx_auth/pages/PlainImport.page.dart';
+import 'package:ryovx_auth/pages/Reorder.page.dart';
 import 'package:ryovx_auth/pages/Transfer.page.dart';
 
 const ch = MethodChannel('ryovx/core');
@@ -233,7 +237,11 @@ Future<void> tap(WidgetTester t, Finder f) async {
     none = true;
   }
   if (none && find.byType(Scrollable).evaluate().isNotEmpty) {
-    await t.scrollUntilVisible(f, 300, scrollable: find.byType(Scrollable).last);
+    await t.scrollUntilVisible(
+      f,
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
   }
   final e = t.element(f.first);
   if (Scrollable.maybeOf(e) != null) {
@@ -782,7 +790,7 @@ void main() {
     await end(t);
   });
 
-  testWidgets('guided tour stays on Home and ends without navigating', (
+  testWidgets('guided tour walks every page in order and ends on Home', (
     t,
   ) async {
     await boot(t);
@@ -791,18 +799,72 @@ void main() {
     await settle(t, 800);
     await t.pump(const Duration(seconds: 2));
     expect(find.byType(AccountCard), findsWidgets);
-    for (var i = 0; i < 12; i++) {
+    final seen = <Type>[];
+    for (var i = 0; i < 80 && Tour.active; i++) {
+      await t.pump(const Duration(milliseconds: 700));
       final sc = find.byType(Showcase);
-      if (sc.evaluate().isEmpty) break;
+      if (sc.evaluate().isEmpty) continue;
+      for (final p in [
+        AddPage,
+        TransferPage,
+        SettingsPage,
+        AboutPage,
+        ReorderPage,
+        MigratePage,
+        PlainImportPage,
+      ]) {
+        if (find.byType(p).evaluate().isNotEmpty && !seen.contains(p)) {
+          seen.add(p);
+        }
+      }
       ShowCaseWidget.of(t.element(sc.first)).next();
-      await settle(t, 400);
-      await t.pump(const Duration(seconds: 1));
-      expect(find.byType(SettingsPage), findsNothing);
-      expect(find.byType(AddPage), findsNothing);
-      expect(find.byType(TransferPage), findsNothing);
+      await t.pump(const Duration(milliseconds: 400));
     }
     await t.pump(const Duration(seconds: 2));
     expect(Tour.active, false);
+    expect(seen, [
+      AddPage,
+      TransferPage,
+      SettingsPage,
+      AboutPage,
+      ReorderPage,
+      MigratePage,
+      PlainImportPage,
+    ]);
+    expect(find.byType(Home), findsOneWidget);
+    expect(find.byType(AddPage), findsNothing);
+    await end(t);
+  });
+
+  testWidgets('skipping the tour on a later page ends it and returns Home', (
+    t,
+  ) async {
+    await boot(t);
+    await tap(t, find.byIcon(CupertinoIcons.line_horizontal_3));
+    await tap(t, find.text('Guided tour'));
+    await settle(t, 800);
+    await t.pump(const Duration(seconds: 2));
+    for (
+      var i = 0;
+      i < 40 && find.byType(SettingsPage).evaluate().isEmpty;
+      i++
+    ) {
+      await t.pump(const Duration(milliseconds: 700));
+      final sc = find.byType(Showcase);
+      if (sc.evaluate().isNotEmpty) {
+        ShowCaseWidget.of(t.element(sc.first)).next();
+        await t.pump(const Duration(milliseconds: 400));
+      }
+    }
+    expect(find.byType(SettingsPage), findsOneWidget);
+    await t.pump(const Duration(seconds: 2));
+    ShowCaseWidget.of(t.element(find.byType(Showcase).last)).dismiss();
+    for (var k = 0; k < 6; k++) {
+      await t.pump(const Duration(milliseconds: 500));
+    }
+    await t.pump(const Duration(seconds: 2));
+    expect(Tour.active, false);
+    expect(find.byType(SettingsPage), findsNothing);
     expect(find.byType(Home), findsOneWidget);
     await end(t);
   });
@@ -812,7 +874,10 @@ void main() {
     await tap(t, find.byIcon(CupertinoIcons.arrow_up_arrow_down));
     await settle(t, 600);
     expect(find.byType(ReorderableListView), findsOneWidget);
-    t.widget<ReorderableListView>(find.byType(ReorderableListView)).onReorder!(0, 2);
+    t.widget<ReorderableListView>(find.byType(ReorderableListView)).onReorder!(
+      0,
+      2,
+    );
     await t.pump(const Duration(seconds: 1));
     expect(f.prefs['order'], isNotNull);
     expect((f.prefs['order'] as String).split(',').length, greaterThan(1));
