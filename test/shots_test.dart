@@ -99,11 +99,11 @@ void main() {
         continue;
       }
       n++;
-      await shot(t, '2${n.toString().padLeft(2, '0')}_tour');
       ShowCaseWidget.of(t.element(sc.first)).next();
       await ft.settle(t, 600);
       await t.pump(const Duration(seconds: 1));
     }
+    expect(n, greaterThan(10));
     await ft.end(t);
   });
   testWidgets('settings page', (t) async {
