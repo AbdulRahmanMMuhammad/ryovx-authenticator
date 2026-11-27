@@ -11,31 +11,17 @@ import '../cubit/Prefs.cubit.dart';
 import '../cubit/Select.cubit.dart';
 import '../cubit/Session.cubit.dart';
 import '../localization/l10n.dart';
+import 'Core.utils.dart';
 import 'Models.utils.dart';
+import 'RouteTrack.utils.dart';
 import 'ServiceCodec.utils.dart';
 import 'Tour.utils.dart';
 import 'Work.utils.dart';
 
+export 'Core.utils.dart';
 export 'Models.utils.dart';
+export 'RouteTrack.utils.dart';
 export 'ServiceCodec.utils.dart';
-
-class RouteTrack extends NavigatorObserver {
-  final routes = <Route<dynamic>>[];
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previous) =>
-      routes.add(route);
-  @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previous) =>
-      routes.remove(route);
-  @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previous) =>
-      routes.remove(route);
-  @override
-  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) {
-    routes.remove(oldRoute);
-    if (newRoute != null) routes.add(newRoute);
-  }
-}
 
 class Vm extends ChangeNotifier {
   final tracker = RouteTrack();
@@ -51,7 +37,7 @@ class Vm extends ChangeNotifier {
     'ImportPage',
     'MigratePage',
   };
-  static final _c = _Core();
+  static final _c = Core();
   final navKey = GlobalKey<NavigatorState>();
   bool get locked => sess.state.locked;
   set locked(bool v) => sess.set(locked: v);
@@ -757,8 +743,8 @@ class Vm extends ChangeNotifier {
     }
   }
 
-  bool get tourDemo => _Core.demo;
-  set tourDemo(bool v) => _Core.demo = v;
+  bool get tourDemo => Core.demo;
+  set tourDemo(bool v) => Core.demo = v;
   List<Item> _realItems = const [];
   String _realView = 'list';
   static const demoItems = [
@@ -1149,30 +1135,5 @@ class Vm extends ChangeNotifier {
     prefs.close();
     gate.dispose();
     super.dispose();
-  }
-}
-
-class _Core {
-  static const _ch = MethodChannel('ryovx/core');
-  static bool demo = false;
-  static const _safe = {
-    'getPrefs',
-    'status',
-    'lock',
-    'hasImport',
-    'cancelImport',
-  };
-
-  void setMethodCallHandler(Future<dynamic> Function(MethodCall) h) =>
-      _ch.setMethodCallHandler(h);
-
-  Future<Map<String, dynamic>> map(String m, [dynamic a]) async =>
-      Map<String, dynamic>.from(await invokeMethod(m, a) as Map);
-
-  Future<dynamic> invokeMethod(String m, [dynamic a]) {
-    if (demo && !_safe.contains(m)) {
-      return Future.value(<String, dynamic>{'ok': false, 'err': 'demo'});
-    }
-    return _ch.invokeMethod(m, a);
   }
 }
