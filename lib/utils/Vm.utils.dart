@@ -28,6 +28,7 @@ part 'vm/session.dart';
 part 'vm/list.dart';
 part 'vm/vault.dart';
 part 'vm/services.dart';
+part 'vm/system.dart';
 
 class Vm extends ChangeNotifier {
   final tracker = RouteTrack();
@@ -398,80 +399,11 @@ class Vm extends ChangeNotifier {
   List<String> order = [];
   final _reveal = <String, int>{};
 
-  bool codeHidden(String id) {
-    if (hide != 'on' || tourDemo) return false;
-    final u = _reveal[id];
-    return u == null || u < DateTime.now().millisecondsSinceEpoch;
-  }
-
-  void revealCode(String id) {
-    _reveal[id] = DateTime.now().millisecondsSinceEpoch + 10000;
-    acc.bump();
-    say(l.t('revealed'));
-  }
-
   int backupAt = 0, backupSnooze = 0;
   bool _encExport = false;
   static const backupDays = 30;
 
-  bool get backupDue {
-    if (tourDemo || items.isEmpty || locked || vaultError) return false;
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (now < backupSnooze) return false;
-    return backupAt == 0 || now - backupAt > backupDays * 86400000;
-  }
-
-  Future<void> snoozeBackup() async {
-    final t = DateTime.now().millisecondsSinceEpoch + 7 * 86400000;
-    backupSnooze = t;
-    await _c.invokeMethod('setPref', {'key': 'bsnooze', 'value': '$t'});
-    notifyListeners();
-  }
-
-  Future<void> _markBackup() async {
-    final t = DateTime.now().millisecondsSinceEpoch;
-    backupAt = t;
-    await _c.invokeMethod('setPref', {'key': 'backup', 'value': '$t'});
-    notifyListeners();
-  }
-
   bool autofillSupported = false, autofillOn = false;
-
-  Future<void> refreshAutofill() async {
-    try {
-      final r = await _c.map('a11yState');
-      final s = r['supported'] == true, o = r['enabled'] == true;
-      if (s == autofillSupported && o == autofillOn) return;
-      autofillSupported = s;
-      autofillOn = o;
-      notifyListeners();
-    } catch (_) {}
-  }
-
-  Future<void> openAutofillSetup() async {
-    try {
-      await _c.map('a11ySetup');
-    } catch (_) {}
-  }
-
-  void buzz() => _c.invokeMethod('vibrate');
-
-  Future<void> turnOffA11y() async {
-    try {
-      await _c.map('a11yOff');
-    } catch (_) {}
-    autofillOn = false;
-    notifyListeners();
-    await refreshAutofill();
-  }
-
-  Future<void> pickImport() => _c.invokeMethod('pickImport');
-
-  Future<void> cancelImport() async {
-    importReady = false;
-    await _c.invokeMethod('cancelImport');
-    notifyListeners();
-  }
 
   @override
   void dispose() {
