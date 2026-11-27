@@ -1,2 +1,2 @@
-Simple Icons 16.38.1 (CC0 1.0). Bundled glyphs: airbnb, apple, binance, bitbucket, cloudflare, coinbase, digitalocean, discord, dropbox, ebay, epicgames, facebook, github, gitlab, google, icloud, instagram, netflix, notion, paypal, playstation, proton, protonmail, reddit, shopify, snapchat, spotify, steam, telegram, tiktok, twitch, uber, whatsapp, wordpress, x, youtube, zoom
-Not bundled: any brand without a glyph here uses a coloured initial tile. Requested glyphs that Simple Icons no longer provides (adobe, amazon, linkedin, microsoft, nintendo, openai, slack, yahoo) are not included and no substitute shapes were drawn. No trademark clearance is claimed.
+Simple Icons 16.38.1 (CC0 1.0). 3472 glyphs, rendered as white 96 px masks and tinted at runtime.
+Names without a glyph use a coloured initial tile. Brand names and logos belong to their owners; no trademark clearance is claimed.
