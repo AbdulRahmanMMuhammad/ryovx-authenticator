@@ -1,0 +1,52 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug, triage]
+body:
+  - type: markdown
+    attributes:
+      value: Use dummy accounts only. Never paste real codes, setup keys, backups or key files.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: Settings, then About
+      placeholder: 1.0.0 (27)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and Android version
+      placeholder: Pixel 8, Android 15
+    validations:
+      required: true
+  - type: dropdown
+    id: lock
+    attributes:
+      label: Lock mode
+      options: [No lock, Device lock, App password]
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: App language
+      options: [System, English, Arabic, Japanese, Chinese, Russian]
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open ...\n2. Tap ...\n3. See ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or logs
+      description: Hide any codes or account names.
