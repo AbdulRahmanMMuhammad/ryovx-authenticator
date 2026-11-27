@@ -24,6 +24,7 @@ export 'RouteTrack.utils.dart';
 export 'ServiceCodec.utils.dart';
 
 part 'vm/codes.dart';
+part 'vm/session.dart';
 part 'vm/list.dart';
 part 'vm/vault.dart';
 part 'vm/services.dart';
@@ -138,39 +139,6 @@ class Vm extends ChangeNotifier {
   set tourOnboard(bool v) => tour.setOnboard(v);
   bool get tourAfterTransfer => tour.state.afterTransfer;
   set tourAfterTransfer(bool v) => tour.setAfterTransfer(v);
-
-  void _afterSession() {
-    if (!tourOnboard) return;
-    tourOnboard = false;
-    if (openTransfer) {
-      tourAfterTransfer = true;
-    } else {
-      requestTour();
-    }
-  }
-
-  void transferClosed() {
-    if (!tourAfterTransfer) return;
-    tourAfterTransfer = false;
-    if (sessionStarted && !locked) requestTour();
-  }
-
-  Future<void> chooseNone() async {
-    if (await _c.invokeMethod('chooseNone') == true) {
-      lockMode = 'none';
-      secure = true;
-      await unlock();
-    } else {
-      say(l.t('nolock_stuck'));
-    }
-  }
-
-  Future<void> retryVault() async {
-    vaultError = false;
-    locked = true;
-    notifyListeners();
-    await unlock();
-  }
 
   bool get tourPending => tour.state.pending;
   set tourPending(bool v) => tour.setPending(v);
@@ -348,109 +316,9 @@ class Vm extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<String?> unlockPw(String pw) async {
-    if (prompting) return null;
-    prompting = true;
-    final r = await _c.map('unlock', {'pw': pw});
-    prompting = false;
-    waitSeconds = (r['wait'] as num?)?.toInt() ?? 0;
-    if (r['ok'] == true) {
-      vaultError = r['vaultError'] == true;
-      locked = false;
-      sessionStarted = true;
-      await refresh();
-      _startTicker();
-      _afterSession();
-      notifyListeners();
-      return null;
-    }
-    notifyListeners();
-    return r['err'] == 'wait'
-        ? '${l.t('pw_wait')} ${l.n('seconds_n', waitSeconds)}'
-        : l.t('pw_bad');
-  }
-
   bool _opening = false, _again = false;
   bool get bootFailed => sess.state.bootFailed;
   set bootFailed(bool v) => sess.set(bootFailed: v);
-
-  Future<void> unlock() async {
-    if (_opening) {
-      _again = true;
-      return;
-    }
-    _opening = true;
-    try {
-      var n = 0;
-      do {
-        _again = false;
-        await _unlockOnce();
-      } while (_again && ++n < 3);
-      if (_again) {
-        _again = false;
-        if (noLock) {
-          bootFailed = true;
-          notifyListeners();
-        }
-      }
-    } finally {
-      _opening = false;
-    }
-  }
-
-  Future<void> retryBoot() async {
-    bootFailed = false;
-    notifyListeners();
-    await unlock();
-  }
-
-  Future<void> _unlockOnce() async {
-    if (prompting) return;
-    try {
-      await _unlockBody();
-    } catch (_) {
-      prompting = false;
-      statusKnown = true;
-      if (noLock) bootFailed = true;
-      notifyListeners();
-    }
-  }
-
-  Future<void> _unlockBody() async {
-    final st = await _c.map('status');
-    secure = st['secure'] == true;
-    lockMode = (st['mode'] as String?) ?? lockMode;
-    waitSeconds = (st['wait'] as num?)?.toInt() ?? 0;
-    statusKnown = true;
-    if (pwMode) {
-      locked = true;
-      notifyListeners();
-      return;
-    }
-    if (!secure) {
-      locked = true;
-      notifyListeners();
-      return;
-    }
-    prompting = true;
-    final r = await _c.map('unlock', {'title': l.t('unlock_prompt')});
-    prompting = false;
-    if (r['ok'] == true) {
-      bootFailed = false;
-      vaultError = r['vaultError'] == true;
-      locked = false;
-      sessionStarted = true;
-      await refresh();
-      _startTicker();
-      _afterSession();
-    } else {
-      if (noLock) bootFailed = true;
-      if (!noLock && r['err'] != null && r['err'] != 'nolock') {
-        message = r['err'] as String;
-      }
-    }
-    notifyListeners();
-  }
 
   Future<void> refresh() async {
     if (tourDemo) return;
