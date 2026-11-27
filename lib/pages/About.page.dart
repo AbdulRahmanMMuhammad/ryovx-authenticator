@@ -72,7 +72,7 @@ class AboutPage extends BasePage {
               const SizedBox(height: 10),
               Directionality(
                 textDirection: TextDirection.ltr,
-                child: hintText(context, '1.0.0 (27)', size: 13),
+                child: hintText(context, '1.0.0 (28)', size: 13),
               ),
             ],
           ),
