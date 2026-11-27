@@ -138,4 +138,18 @@ extension VmSession on Vm {
     }
     notifyListeners();
   }
+
+  Future<void> copy(String text) async {
+    if (tourDemo) return;
+    if (haptic != 'off') {
+      Vm._c.invokeMethod('vibrate');
+    }
+    await Vm._c.invokeMethod('copy', {'text': text});
+    say(l.t('copied'));
+  }
+
+  Future<void> lock() async {
+    await Vm._c.invokeMethod('lock');
+    _lockLocal();
+  }
 }

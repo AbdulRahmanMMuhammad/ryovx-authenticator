@@ -146,4 +146,49 @@ extension VmVault on Vm {
     if (n > 0) say(l.t('exp_skipped').replaceAll('{n}', '$n'));
     return null;
   }
+
+  Future<String?> importGo(String pw) async {
+    final r = await _call('importGo', {'pw': pw});
+    if (r['ok'] == true) {
+      importReady = false;
+      say('${l.t('import_done')}: ${r['added']}');
+      return null;
+    }
+    return errText(r['err']);
+  }
+
+  Future<String?> migrate(String link) async {
+    final r = await _call('migrate', {'link': link});
+    if (r['ok'] == true) {
+      final s = (r['skipped'] as int?) ?? 0;
+      say(
+        '${l.t('import_done')}: ${r['added']}${s > 0 ? '  ·  ${l.t('migrate_skipped')}: $s' : ''}',
+      );
+      return null;
+    }
+    return errText(r['err']);
+  }
+
+  Future<String?> eraseAll({String? appPw}) async {
+    final r = await Vm._c.map('eraseAll', {
+      'title': l.t('export_prompt'),
+      'appPw': appPw,
+    });
+    if (r['ok'] != true) return reauthErr(r['err']);
+    lockMode = (r['mode'] as String?) ?? 'device';
+    vaultError = false;
+    items = [];
+    codes = {};
+    await refresh();
+    notifyListeners();
+    return null;
+  }
+
+  Future<void> resetVault() async {
+    final r = await Vm._c.invokeMethod('resetVault');
+    if (r is Map && r['mode'] is String) lockMode = r['mode'] as String;
+    vaultError = false;
+    confirmReset = false;
+    await refresh();
+  }
 }
