@@ -131,10 +131,12 @@ void main() {
         ),
       );
       await t.pump(const Duration(milliseconds: 100));
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('../shots/S_splash_${dark ? 'dark' : 'light'}.png'),
-      );
+      if (st.goldensEnabled) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('../shots/S_splash_${dark ? 'dark' : 'light'}.png'),
+        );
+      }
       await t.pump(const Duration(seconds: 2));
     });
   }

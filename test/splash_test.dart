@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ryovx_auth/utils/Splash.utils.dart';
 
+import 'shots_test.dart' as st;
+
 void main() {
   testWidgets('splash frames render from the stroke data', (t) async {
     final raw = (await t.runAsync(
@@ -27,10 +29,12 @@ void main() {
           ),
         ),
       );
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('../shots/splash_$i.png'),
-      );
+      if (st.goldensEnabled) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('../shots/splash_$i.png'),
+        );
+      }
     }
   });
 

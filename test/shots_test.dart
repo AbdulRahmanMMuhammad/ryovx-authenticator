@@ -12,36 +12,78 @@ import 'flow_test.dart' as ft;
 Future<ByteData> f(String p) async =>
     ByteData.view((await File(p).readAsBytes()).buffer);
 
+/// Golden comparisons only run when RYOVX_GOLDENS=1: the shots/ baselines are
+/// not committed, so a bare `flutter test` has nothing to compare against.
+/// Refresh them with `RYOVX_GOLDENS=1 flutter test --update-goldens`.
+final bool goldensEnabled = Platform.environment['RYOVX_GOLDENS'] == '1';
+
+/// Flutter keeps its bundled fonts in the SDK cache, which is not always at
+/// $HOME/flutter (CI installs it elsewhere), so probe the usual roots.
+String? sdkFontsDir() {
+  final home = Platform.environment['HOME'];
+  final roots = <String>[
+    if (Platform.environment['FLUTTER_ROOT'] case final r?) r,
+    if (home != null) '$home/flutter',
+    // <flutter>/bin/cache/dart-sdk/bin/dart -> <flutter>/bin/cache
+    File(Platform.resolvedExecutable).parent.parent.parent.path,
+  ];
+  for (final root in roots) {
+    final dir = Directory('$root/bin/cache/artifacts/material_fonts');
+    if (dir.existsSync()) return dir.path;
+  }
+  return null;
+}
+
+/// Loads whichever of [paths] exist; a missing font is skipped instead of
+/// failing every test in the file.
+Future<void> loadFont(String family, List<String> paths) async {
+  final present = paths.where((p) => File(p).existsSync()).toList();
+  if (present.isEmpty) return;
+  final loader = FontLoader(family);
+  for (final p in present) {
+    loader.addFont(f(p));
+  }
+  await loader.load();
+}
+
 Future<void> fonts() async {
   final home = Platform.environment['HOME'];
-  final base = '$home/flutter/bin/cache/artifacts/material_fonts';
-  final r = FontLoader('Roboto')
-    ..addFont(f('$base/Roboto-Regular.ttf'))
-    ..addFont(f('$base/Roboto-Medium.ttf'))
-    ..addFont(f('$base/Roboto-Bold.ttf'));
-  await r.load();
-  final ar = FontLoader('NotoSansArabic')
-    ..addFont(f('/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf'))
-    ..addFont(f('/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf'));
-  await ar.load();
-  final jp = FontLoader('NotoSansJP')
-    ..addFont(f('/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf'));
-  await jp.load();
-  final dir = Directory(
-    '$home/.pub-cache/hosted/pub.dev/cupertino_icons-1.0.9',
-  );
-  final ci = FontLoader('packages/cupertino_icons/CupertinoIcons')
-    ..addFont(f('${dir.path}/assets/CupertinoIcons.ttf'));
-  await ci.load();
-  final ic = FontLoader('MaterialIcons')
-    ..addFont(f('$base/MaterialIcons-Regular.otf'));
-  await ic.load();
+  final base = sdkFontsDir();
+  if (base != null) {
+    await loadFont('Roboto', [
+      '$base/Roboto-Regular.ttf',
+      '$base/Roboto-Medium.ttf',
+      '$base/Roboto-Bold.ttf',
+    ]);
+    await loadFont('MaterialIcons', ['$base/MaterialIcons-Regular.otf']);
+  }
+  await loadFont('NotoSansArabic', [
+    '/usr/share/fonts/truetype/noto/NotoKufiArabic-Regular.ttf',
+    '/usr/share/fonts/truetype/noto/NotoKufiArabic-Bold.ttf',
+  ]);
+  await loadFont('NotoSansJP', [
+    '/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf',
+  ]);
+  if (home != null) {
+    final pubDev = Directory('$home/.pub-cache/hosted/pub.dev');
+    final icons = pubDev.existsSync()
+        ? pubDev
+              .listSync()
+              .whereType<Directory>()
+              .map((d) => d.path)
+              .where((p) => p.split('/').last.startsWith('cupertino_icons-'))
+              .map((p) => '$p/assets/CupertinoIcons.ttf')
+              .toList()
+        : <String>[];
+    await loadFont('packages/cupertino_icons/CupertinoIcons', icons);
+  }
 }
 
 Future<void> shot(WidgetTester t, String n) async {
   await ft.settle(t, 900);
   await t.runAsync(() => Future.delayed(const Duration(milliseconds: 400)));
   await t.pump();
+  if (!goldensEnabled) return;
   await expectLater(
     find.byType(MaterialApp),
     matchesGoldenFile('../shots/$n.png'),
