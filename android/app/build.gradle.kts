@@ -1,8 +1,8 @@
 import java.util.Properties
 
 val ksProps = Properties().apply {
-    val f = rootProject.file("keystore.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
+    val f = listOf("key.properties", "keystore.properties").map { rootProject.file(it) }.firstOrNull { it.exists() }
+    if (f != null) f.inputStream().use { load(it) }
 }
 
 plugins {
