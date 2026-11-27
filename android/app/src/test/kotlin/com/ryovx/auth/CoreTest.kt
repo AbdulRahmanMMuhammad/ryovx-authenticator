@@ -267,6 +267,39 @@ class CoreTest {
         assertTrue(m.has("zed"))
     }
 
+    @Test fun steamUriSurvivesRename() {
+        val a = Account(issuer = "Steam", name = "me", secret = sha1, digits = 5, type = "steam")
+        a.issuer = "Gaming"
+        val back = OtpUri.parse(a.toUri())!!
+        assertEquals("steam", back.type)
+        assertEquals(a.code(59_000), back.code(59_000))
+    }
+
+    @Test fun base32RejectsMistypedKeys() {
+        assertNull(Base32.decode("AAA"))
+        assertNull(Base32.decode("AAAAB"))
+        assertNotNull(Base32.decode("AAAA"))
+        assertEquals("foobar", String(Base32.decode("MZXW6YTBOI")!!))
+    }
+
+    @Test fun migrationSkipsEntryWithUnsupportedWireType() {
+        val bad = ByteArrayOutputStream().apply { varint(this, (1 shl 3) or 3) }.toByteArray()
+        val r = Migration.parse(link(bad, entry(sha1, "n", "i", 1, 1, 2)))!!
+        assertEquals(1, r.accounts.size)
+        assertEquals(1, r.skipped)
+    }
+
+    @Test fun lenientReadKeepsGoodEntriesWhenOneIsCorrupt() {
+        val json = ("""{"v":3,"accounts":[{"issuer":"A","name":"n","secret":"GEZDGNBVGY3TQOJQ"},""" +
+            """{"issuer":"B","name":"n","secret":"!!"}]}""").toByteArray()
+        var threw = false
+        try { Codec.fromJson(json) } catch (e: Exception) { threw = true }
+        assertTrue(threw)
+        val lenient = Codec.fromJsonLenient(json)
+        assertEquals(1, lenient.size)
+        assertEquals("A", lenient[0].issuer)
+    }
+
     @Test fun malformedOrOversizedServicesAreDropped() {
         assertEquals("", Codec.servicesOf("""{"accounts":[],"services":{"a":{"n":""},"b":5}}""".toByteArray()))
         assertEquals("", Codec.servicesOf("not json".toByteArray()))

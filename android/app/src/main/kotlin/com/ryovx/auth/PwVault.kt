@@ -49,7 +49,7 @@ class PwVault(context: Context) {
             c.init(Cipher.DECRYPT_MODE, SecretKeySpec(k, "AES"), GCMParameterSpec(128, raw, 24, 12))
             c.updateAAD(h)
             val plain = c.doFinal(raw, 36, raw.size - 36)
-            val list = Codec.fromJson(plain)
+            val list = try { Codec.fromJson(plain) } catch (e: Exception) { Codec.fromJsonLenient(plain) }
             if (touchServices) Codec.services = Codec.servicesOf(plain)
             key = k; header = h
             list

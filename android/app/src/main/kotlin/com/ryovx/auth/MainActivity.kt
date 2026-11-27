@@ -191,7 +191,13 @@ class MainActivity : FlutterActivity() {
         epoch++
         val next = LockPolicy.afterWipe(mode())
         stateLock.lock()
-        try { vault.reset(); pw.delete() } finally { stateLock.unlock() }
+        try {
+            for (a in accounts) a.secret.fill(0)
+            Codec.services = ""
+            pendingExport?.fill(0); pendingExport = null
+            pendingImport?.fill(0); pendingImport = null
+            vault.reset(); pw.delete()
+        } finally { stateLock.unlock() }
         prefs().edit().putString("lock", next).commit()
         vault.auth = LockPolicy.authFor(next)
         accounts = emptyList(); vaultError = false

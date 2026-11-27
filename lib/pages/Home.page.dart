@@ -250,9 +250,7 @@ class _HomeState extends BasePageState<Home> {
               context,
               vm,
               ids,
-              current: ids.length == 1
-                  ? vm.items.firstWhere((i) => i.id == ids.first).tags
-                  : null,
+              current: ids.length == 1 ? _tagsOf(vm, ids.first) : null,
             ),
           ),
           act(
@@ -576,6 +574,13 @@ class _HomeState extends BasePageState<Home> {
       },
     );
   }
+}
+
+List<String>? _tagsOf(Vm vm, String id) {
+  for (final i in vm.items) {
+    if (i.id == id) return i.tags;
+  }
+  return null;
 }
 
 String groupOf(String c) {

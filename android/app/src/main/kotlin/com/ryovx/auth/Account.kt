@@ -40,6 +40,7 @@ class Account(
         if (issuer.isNotBlank()) sb.append("&issuer=").append(enc(issuer))
         sb.append("&algorithm=").append(algo.name).append("&digits=").append(digits)
         if (type == "hotp") sb.append("&counter=").append(counter) else sb.append("&period=").append(period)
+        if (type == "steam") sb.append("&ryovxtype=steam")
         return sb.toString()
     }
 }
@@ -93,27 +94,40 @@ object Codec {
         return root.toString().toByteArray(Charsets.UTF_8)
     }
 
-    fun fromJson(bytes: ByteArray): List<Account> {
+    fun fromJson(bytes: ByteArray): List<Account> = entries(bytes, false)
+
+    /**
+     * Vault recovery reader. A single damaged entry must not make the whole vault unreadable,
+     * so entries that no longer parse are dropped and the rest are kept.
+     */
+    fun fromJsonLenient(bytes: ByteArray): List<Account> = entries(bytes, true)
+
+    private fun entries(bytes: ByteArray, lenient: Boolean): List<Account> {
         val root = JSONObject(String(bytes, Charsets.UTF_8))
         val arr = root.getJSONArray("accounts")
         val out = ArrayList<Account>(arr.length())
         for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
-            val secret = Base32.decode(o.getString("secret")) ?: throw IllegalArgumentException("secret")
-            val digits = o.optInt("digits", 6)
-            val period = o.optInt("period", 30)
-            val type = o.optString("type", "totp")
-            require(digits in 5..10 && period in 5..300 && type in setOf("totp", "hotp", "steam"))
-            out.add(Account(
-                id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
-                issuer = o.optString("issuer"), name = o.optString("name"), secret = secret,
-                algo = runCatching { Algo.valueOf(o.optString("algo", "SHA1")) }.getOrDefault(Algo.SHA1),
-                digits = digits, period = period, type = type, counter = o.optLong("counter", 0),
-                tags = o.optJSONArray("tags")?.let { t -> (0 until t.length()).map { t.getString(it) }.filter { it.isNotBlank() }.distinct() } ?: emptyList(),
-                note = o.optString("note").trim().take(500),
-            ))
+            val a = if (lenient) runCatching { entry(o) }.getOrNull() else entry(o)
+            if (a != null) out.add(a)
         }
         return out
+    }
+
+    private fun entry(o: JSONObject): Account {
+        val secret = Base32.decode(o.getString("secret")) ?: throw IllegalArgumentException("secret")
+        val digits = o.optInt("digits", 6)
+        val period = o.optInt("period", 30)
+        val type = o.optString("type", "totp")
+        require(digits in 5..10 && period in 5..300 && type in setOf("totp", "hotp", "steam"))
+        return Account(
+            id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
+            issuer = o.optString("issuer"), name = o.optString("name"), secret = secret,
+            algo = runCatching { Algo.valueOf(o.optString("algo", "SHA1")) }.getOrDefault(Algo.SHA1),
+            digits = digits, period = period, type = type, counter = o.optLong("counter", 0),
+            tags = o.optJSONArray("tags")?.let { t -> (0 until t.length()).map { t.getString(it) }.filter { it.isNotBlank() }.distinct() } ?: emptyList(),
+            note = o.optString("note").trim().take(500),
+        )
     }
 }
 
@@ -153,7 +167,7 @@ object OtpUri {
         }
         if (issuer.isBlank() && name.isBlank()) return null
         val type = if (kind == "totp" && digits == 5 && (params["ryovxtype"] == "steam" || issuer.equals("Steam", true))) "steam" else kind
-        return Account(issuer = issuer, name = name, secret = secret, algo = algo, digits = digits, period = period,
+        return Account(issuer = issuer.take(80), name = name.take(120), secret = secret, algo = algo, digits = digits, period = period,
             type = type, counter = params["counter"]?.toLongOrNull() ?: 0)
     }
 }
@@ -239,7 +253,8 @@ object Migration {
             while (r.more()) {
                 val tag = r.varint().toInt()
                 if (tag shr 3 == 1 && tag and 7 == 2) {
-                    val a = one(r.bytes())
+                    val body = r.bytes()
+                    val a = try { one(body) } catch (e: Exception) { null }
                     if (a == null) skipped++ else ok.add(a)
                 } else r.skip(tag and 7)
             }
@@ -271,6 +286,6 @@ object Migration {
         var iss = issuer; var nm = name
         val c = nm.indexOf(':')
         if (c >= 0) { if (iss.isBlank()) iss = nm.substring(0, c).trim(); nm = nm.substring(c + 1).trim() }
-        return Account(issuer = iss, name = nm, secret = secret, algo = algo, digits = digits, type = type, counter = ctr)
+        return Account(issuer = iss.take(80), name = nm.take(120), secret = secret, algo = algo, digits = digits, type = type, counter = ctr)
     }
 }

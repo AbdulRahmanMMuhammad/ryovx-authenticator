@@ -6,6 +6,8 @@ object Base32 {
     fun decode(input: String): ByteArray? {
         val s = input.filter { it != ' ' && it != '-' && it != '=' && it != '\n' && it != '\t' }.uppercase()
         if (s.isEmpty()) return null
+        // No byte string encodes to 1, 3 or 6 leftover characters.
+        if (s.length % 8 == 1 || s.length % 8 == 3 || s.length % 8 == 6) return null
         var buffer = 0
         var bits = 0
         val out = java.io.ByteArrayOutputStream()
@@ -20,6 +22,7 @@ object Base32 {
                 buffer = buffer and ((1 shl bits) - 1)
             }
         }
+        if (buffer != 0) return null // trailing padding bits must be zero
         val r = out.toByteArray()
         return if (r.isEmpty()) null else r
     }

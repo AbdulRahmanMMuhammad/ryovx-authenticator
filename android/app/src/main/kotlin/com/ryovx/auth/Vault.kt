@@ -86,7 +86,7 @@ class Vault(context: Context, var auth: Boolean = true) {
         c.init(Cipher.DECRYPT_MODE, key(false), GCMParameterSpec(128, raw, 0, 12))
         c.updateAAD(aad)
         val plain = c.doFinal(raw, 12, raw.size - 12)
-        val list = Codec.fromJson(plain)
+        val list = try { Codec.fromJson(plain) } catch (e: Exception) { Codec.fromJsonLenient(plain) }
         if (touchServices) Codec.services = Codec.servicesOf(plain)
         return list
     }
