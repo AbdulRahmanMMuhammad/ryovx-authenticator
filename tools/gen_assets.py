@@ -111,11 +111,11 @@ def save(img, path):
 dens = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 for n, m in dens.items():
     r = f'{OUT}/android/res/mipmap-{n}/'
-    save(render(int(108 * m), 'fg', 1.15), r + 'ic_launcher_foreground.png')
-    save(render(int(108 * m), 'mono', 1.15, (255, 255, 255, 255)), r + 'ic_launcher_monochrome.png')
+    save(render(int(108 * m), 'fg', 0.78), r + 'ic_launcher_foreground.png')
+    save(render(int(108 * m), 'mono', 0.78, (255, 255, 255, 255)), r + 'ic_launcher_monochrome.png')
     save(render(int(108 * m), 'bg'), r + 'ic_launcher_background.png')
-    save(shaped(int(48 * m), 'circle'), r + 'ic_launcher.png')
-    save(shaped(int(48 * m), 'circle'), r + 'ic_launcher_round.png')
+    save(shaped(int(48 * m), 'circle', 1.35), r + 'ic_launcher.png')
+    save(shaped(int(48 * m), 'circle', 1.35), r + 'ic_launcher_round.png')
     save(render_notif(int(24 * m)), f'{OUT}/android/res/drawable-{n}/ic_stat_ryovx.png')
 save(shaped(512, 'square', 1.2), f'{OUT}/playstore/ic_launcher_512_fullbleed.png')
 save(shaped(512, 'rounded', 1.2), f'{OUT}/playstore/ic_launcher_512_rounded_preview.png')
@@ -182,6 +182,6 @@ for n in dens:
 shutil.copy(f'{OUT}/android/res/drawable/ryovx_mark_vector.xml', os.path.join(res, 'drawable'))
 icon = os.path.join(ROOT, 'assets', 'icon')
 os.makedirs(icon, exist_ok=True)
-save(render(1024, 'fg', 1.5), os.path.join(icon, 'foreground.png'))
-save(render(1024, 'mono', 1.5, (255, 255, 255, 255)), os.path.join(icon, 'mono.png'))
-save(shaped(1024, 'circle', 1.25), os.path.join(icon, 'legacy.png'))
+save(render(1024, 'fg', 1.3), os.path.join(icon, 'foreground.png'))
+save(render(1024, 'mono', 1.3, (255, 255, 255, 255)), os.path.join(icon, 'mono.png'))
+save(shaped(1024, 'circle', 1.45), os.path.join(icon, 'legacy.png'))
