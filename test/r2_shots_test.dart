@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
+import 'package:showcase_tutorial/showcase_tutorial.dart';
+
 import 'flow_test.dart' as ft;
 import 'shots_test.dart' as st;
 
@@ -38,7 +40,7 @@ void main() {
     await ft.tap(t, find.text('Continue'));
     await ft.tap(t, find.text('No, start fresh'));
     await t.pump(const Duration(seconds: 2));
-    await st.shot(t, 'R2_03_auto_tour');
+    expect(find.byType(Showcase), findsWidgets);
     await ft.end(t);
   });
 }
