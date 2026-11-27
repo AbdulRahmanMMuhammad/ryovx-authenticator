@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import 'Base.page.dart';
+import '../utils/Tour.utils.dart';
 import '../utils/Glass.utils.dart';
 import '../utils/Shared.utils.dart';
 
@@ -43,17 +44,25 @@ class _MigratePageState extends BasePageState<MigratePage> {
   @override
   Widget build(BuildContext context) {
     final l = widget.vm.l;
-    return GPage(
-      title: l.t('tr_link_import'),
-      backLabel: l.t('back'),
-      children: [
-        hintText(context, l.t('migrate_body')),
-        const SizedBox(height: 16),
-        GField(l.t('migrate_hint'), link, sensitive: true, lines: 4),
-        errBox(err),
-        const SizedBox(height: 20),
-        GButton(l.t('migrate_go'), busy ? null : go),
-      ],
+    return Tour.scope(
+      6,
+      (tc) => GPage(
+        title: l.t('tr_link_import'),
+        backLabel: l.t('back'),
+        children: [
+          hintText(context, l.t('migrate_body')),
+          const SizedBox(height: 16),
+          Tour.step(
+            Tour.migrateField,
+            l.page('tour'),
+            'tour_migrate',
+            GField(l.t('migrate_hint'), link, sensitive: true, lines: 4),
+          ),
+          errBox(err),
+          const SizedBox(height: 20),
+          GButton(l.t('migrate_go'), busy ? null : go),
+        ],
+      ),
     );
   }
 }
