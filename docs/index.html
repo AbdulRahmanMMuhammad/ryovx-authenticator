@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ryovx Authenticator</title>
+<meta name="description" content="Authenticator app for Android. Codes are generated on your device. Optional lock. Five languages.">
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="nav">
+  <a class="brand" href="./"><img src="mark.svg" alt="" width="32" height="32"><span>Ryovx Authenticator</span></a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#security">Security</a>
+    <a href="#download">Download</a>
+    <a href="eula.html">EULA</a>
+    <a href="privacy.html">Privacy</a>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <img src="mark.svg" alt="Ryovx Authenticator mark" width="112" height="112">
+    <h1>Two-factor codes that stay on your phone</h1>
+    <p>Ryovx Authenticator makes one-time codes on your Android device. No account, no server of its own, no ads, no analytics.</p>
+    <p class="cta"><a class="btn" href="https://github.com/{{REPO}}/releases/latest">Download the APK</a><a class="btn ghost" href="https://github.com/{{REPO}}">Source code</a></p>
+    <p class="note">Android only. English, Arabic, Japanese, Chinese and Russian.</p>
+  </section>
+
+  <section id="features">
+    <h2>Features</h2>
+    <div class="grid">
+      <article><h3>TOTP and HOTP</h3><p>SHA-1, SHA-256 and SHA-512, 5 to 10 digits, custom periods, and a next-code button for HOTP.</p></article>
+      <article><h3>Easy to move in</h3><p>Scan a QR code, paste an otpauth link, or import Google Authenticator exports and plain backups from Aegis, 2FAS and andOTP.</p></article>
+      <article><h3>Protected backups</h3><p>The .rac file is encrypted with PBKDF2-HMAC-SHA256 (600,000 rounds) and AES-256-GCM.</p></article>
+      <article><h3>Optional lock</h3><p>Choose device lock, an app password, or no lock. A lock timeout and a re-check for sensitive actions are available.</p></article>
+      <article><h3>Service icons</h3><p>More than 3,400 bundled brand glyphs, plus an optional icon fetch for the domain you type.</p></article>
+      <article><h3>Fill with Accessibility</h3><p>Optional. After you unlock and pick an account, one code is typed into the focused field. Nothing else is read or stored.</p></article>
+    </div>
+  </section>
+
+  <section id="security">
+    <h2>Security in plain words</h2>
+    <ul>
+      <li>Codes are made on the device. Secret keys are in an encrypted vault and are not sent anywhere.</li>
+      <li>The only network use is the optional website icon request to the domain you type.</li>
+      <li>With No lock selected, anyone who opens the app on an unlocked phone sees the codes. Pick a lock if that matters to you.</li>
+      <li>A forgotten app password cannot be recovered. Keep a protected backup.</li>
+      <li>The source is open. Report vulnerabilities privately, see the security policy.</li>
+    </ul>
+    <p class="note">Status: tested with dummy data in automated tests. Device testing is still in progress, so use unimportant accounts first.</p>
+  </section>
+
+  <section id="download">
+    <h2>Download</h2>
+    <p>Every release has a universal APK and one APK per architecture, with SHA-256 checksums.</p>
+    <p class="cta"><a class="btn" href="https://github.com/{{REPO}}/releases/latest">Latest release</a></p>
+    <p class="note">Check the SHA-256 value on the release page before installing. Allow installs from your browser or file manager only for this install.</p>
+  </section>
+
+  <section>
+    <h2>Legal</h2>
+    <p><a href="eula.html">End User License Agreement</a> and <a href="privacy.html">Privacy Policy</a>, in five languages. The translations are unreviewed drafts. The source code is under the MIT License.</p>
+    <p>Contact: <a href="https://wa.me/@MsgRyovx">WhatsApp</a></p>
+  </section>
+</main>
+<footer>
+  <p>Copyright (c) 2020-2026 Ryovx. <a href="https://github.com/{{REPO}}/blob/main/LICENSE">MIT License</a> for the source code. Brand names and logos belong to their owners.</p>
+</footer>
+</body>
+</html>
