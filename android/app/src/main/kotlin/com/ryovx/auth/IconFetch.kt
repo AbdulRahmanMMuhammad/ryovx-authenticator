@@ -19,11 +19,11 @@ import javax.net.ssl.SSLSocketFactory
 
 object IconFetch {
     const val MAX_HTML = 256 * 1024
-    const val MAX_ICON = 256 * 1024
+    const val MAX_ICON = 768 * 1024
     const val MAX_REDIRECTS = 3
     const val TIMEOUT_MS = 8000
-    const val OUT_SIZE = 128
-    const val TOTAL_MS = 20000L
+    const val OUT_SIZE = 256
+    const val TOTAL_MS = 25000L
     const val MAX_ICO_ENTRIES = 64
 
     class Ctx(val end: Long) {
@@ -92,15 +92,22 @@ object IconFetch {
         return false
     }
 
-    fun sameSite(a: String, b: String): Boolean {
-        fun s(x: String) = if (x.startsWith("www.")) x.substring(4) else x
-        return s(a) == s(b)
+    private val secondLevel = setOf("co", "com", "org", "net", "gov", "edu", "ac", "or", "ne", "go")
+
+    fun site(h: String): String {
+        val l = h.split('.')
+        if (l.size <= 2) return h
+        val n = if (l.last().length == 2 && l[l.size - 2] in secondLevel) 3 else 2
+        return l.takeLast(minOf(n, l.size)).joinToString(".")
     }
+
+    fun sameSite(a: String, b: String): Boolean = site(a) == site(b)
 
     fun request(host: String, path: String, maxBody: Int, accept: String): Resp {
         left()
-        val addrs = try { InetAddress.getAllByName(host).toList() } catch (e: Exception) { throw Fail("dns") }
-        if (addrs.isEmpty() || addrs.any { !publicAddress(it) }) throw Fail("blocked")
+        val all = try { InetAddress.getAllByName(host).toList() } catch (e: Exception) { throw Fail("dns") }
+        val addrs = all.filter { publicAddress(it) }
+        if (addrs.isEmpty()) throw Fail(if (all.isEmpty()) "dns" else "blocked")
         var last: Exception? = null
         for (addr in addrs) {
             val plain = Socket()
@@ -113,7 +120,7 @@ object IconFetch {
                 ssl.soTimeout = left()
                 ssl.startHandshake()
                 if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ssl.session)) throw Fail("tls")
-                val req = "GET $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: RyovxAuthenticator\r\nAccept: $accept\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n"
+                val req = "GET $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: Mozilla/5.0 (Linux; Android 14; Mobile) RyovxAuthenticator/1.0\r\nAccept: $accept\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n"
                 ssl.outputStream.write(req.toByteArray(Charsets.US_ASCII))
                 ssl.outputStream.flush()
                 return readResponse(ssl.inputStream, maxBody, host, path)
@@ -369,6 +376,38 @@ object IconFetch {
         return box[0] as String
     }
 
+    fun manifestLink(html: String, host: String, path: String): Pair<String, String>? {
+        for (m in Regex("<link\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(html)) {
+            val t = m.value
+            val rel = Regex("rel\\s*=\\s*[\"']([^\"']*)[\"']", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1)?.lowercase() ?: continue
+            if (rel != "manifest") continue
+            val href = Regex("href\\s*=\\s*[\"']([^\"']*)[\"']", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1) ?: continue
+            val target = resolve(host, path, href.replace("&amp;", "&")) ?: continue
+            if (sameSite(target.first, host)) return target
+        }
+        return null
+    }
+
+    private fun manifestIcons(body: ByteArray, host: String, path: String): List<Pair<String, String>> {
+        val out = ArrayList<Pair<Int, Pair<String, String>>>()
+        try {
+            val arr = org.json.JSONObject(String(body, Charsets.UTF_8)).optJSONArray("icons") ?: return emptyList()
+            for (k in 0 until minOf(arr.length(), 24)) {
+                val o = arr.optJSONObject(k) ?: continue
+                val src = o.optString("src", "")
+                val type = o.optString("type", "")
+                if (src.isEmpty() || type.contains("svg") || src.substringBefore('?').lowercase().endsWith(".svg")) continue
+                val sz = o.optString("sizes", "").split(' ').mapNotNull { it.substringBefore('x').toIntOrNull() }.maxOrNull() ?: 0
+                val t = resolve(host, path, src) ?: continue
+                if (!sameSite(t.first, host)) continue
+                out.add(Pair(sz, t))
+            }
+        } catch (_: Throwable) {
+            return emptyList()
+        }
+        return out.sortedByDescending { it.first }.take(2).map { it.second }
+    }
+
     private fun fetchInner(domain: String): String {
         val host = normalizeDomain(domain) ?: throw Fail("bad")
         var candidates: List<Pair<String, String>> = emptyList()
@@ -376,7 +415,17 @@ object IconFetch {
         try {
             val page = get(host, "/", MAX_HTML, "text/html", host)
             final = Pair(page.host, page.path)
-            candidates = iconLinks(String(page.body, Charsets.UTF_8), page.host, page.path)
+            val html = String(page.body, Charsets.UTF_8)
+            candidates = iconLinks(html, page.host, page.path)
+            val mf = manifestLink(html, page.host, page.path)
+            if (mf != null) {
+                try {
+                    val m = get(mf.first, mf.second, MAX_HTML, "application/manifest+json,application/json", host)
+                    candidates = manifestIcons(m.body, m.host, m.path) + candidates
+                } catch (e: Fail) {
+                    if (e.code == "blocked") throw e
+                }
+            }
         } catch (e: Fail) {
             if (e.code == "blocked" || e.code == "bad") throw e
         }
