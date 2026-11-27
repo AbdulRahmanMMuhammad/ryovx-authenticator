@@ -2,12 +2,12 @@
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 [![CodeQL](../../actions/workflows/codeql.yml/badge.svg)](../../actions/workflows/codeql.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-40E0D0.svg)](LICENSE)
+[![License: Proprietary](https://img.shields.io/badge/license-proprietary-40E0D0.svg)](LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Android-3DDC84.svg)
 
 Authenticator app for Android. Codes are generated on the device. Built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese, Chinese, Russian.
 
-Status: version 1.0.0 (build 28, versionCode 2028). Automated tests pass with dummy data. It has not been tested on a range of real devices yet, so use accounts you can recover first.
+Status: version 1.0.0 (build 30, versionCode 2030). Automated tests pass with dummy data. It has not been tested on a range of real devices yet, so use accounts you can recover first.
 
 ## Features
 - TOTP (SHA-1, SHA-256, SHA-512, 5 to 10 digits, custom period) and HOTP with a next-code button. Steam accounts that were imported keep working, but Steam cannot be created.
@@ -67,7 +67,7 @@ Brand names and logos belong to their owners. Simple Icons is CC0 1.0 and does n
 - See CONTRIBUTING.md, SECURITY.md, SUPPORT.md, CODE_OF_CONDUCT.md and CHANGELOG.md.
 
 ## License
-MIT, see LICENSE. Copyright (c) 2020-2026 Ryovx.
+Proprietary. Copyright (c) 2020-2026 Ryovx. All rights reserved. See LICENSE and the End User License Agreement in `legal/`. This repository is private. Bundled Simple Icons glyphs are CC0 1.0.
 
 ## Source layout
 
