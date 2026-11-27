@@ -173,7 +173,7 @@ void main() {
         .setMockMethodCallHandler(ft.ch, (m) async {
           if (m.method == 'unlock') {
             unlocks++;
-            if (gate != null) await gate!.future;
+            if (gate != null) await gate.future;
           }
           return fake.handle(m);
         });
