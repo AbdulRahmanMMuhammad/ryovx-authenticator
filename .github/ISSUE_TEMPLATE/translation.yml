@@ -1,0 +1,29 @@
+name: Translation fix
+description: A wrong or unnatural translation
+labels: [translation]
+body:
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      options: [Arabic, Japanese, Chinese, Russian, English]
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Screen or text key
+    validations:
+      required: true
+  - type: textarea
+    id: current
+    attributes:
+      label: Current text
+    validations:
+      required: true
+  - type: textarea
+    id: proposed
+    attributes:
+      label: Proposed text
+    validations:
+      required: true
