@@ -57,7 +57,17 @@ class _ServiceSheetState extends State<ServiceSheet> {
       bad = e != null;
       msg = e == null
           ? okText
-          : (e == 'bad' ? lp.t('svc_bad') : lp.t('svc_fail'));
+          : switch (e) {
+              'bad' => lp.t('svc_bad'),
+              'dns' || 'net' || 'time' || 'tls' => lp.t('svc_fail_net'),
+              'icon' ||
+              'image' ||
+              'status' ||
+              'big' ||
+              'redirect' ||
+              'blocked' => lp.t('svc_fail_none'),
+              _ => lp.t('svc_fail'),
+            };
     });
   }
 
