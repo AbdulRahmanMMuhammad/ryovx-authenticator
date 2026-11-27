@@ -23,6 +23,7 @@ export 'Models.utils.dart';
 export 'RouteTrack.utils.dart';
 export 'ServiceCodec.utils.dart';
 
+part 'vm/codes.dart';
 part 'vm/list.dart';
 part 'vm/vault.dart';
 part 'vm/services.dart';
@@ -181,6 +182,16 @@ class Vm extends ChangeNotifier {
   bool get selecting => selected.isNotEmpty;
   static const defaultTags = ['work', 'personal', 'finance', 'social', 'games'];
   static const pinTag = '★';
+  bool _ticking = false;
+  List<Item> _realItems = const [];
+  String _realView = 'list';
+  static const demoItems = [
+    Item('demo1', 'GitHub', 'demo@example.com', 'totp', ['work']),
+    Item('demo2', 'Google', 'demo@example.com', 'totp', ['personal']),
+    Item('demo3', 'Discord', 'demo_user', 'totp', ['social']),
+    Item('demo4', 'Dropbox', 'demo@example.com', 'totp', ['work']),
+    Item('demo5', 'Notion', 'demo@example.com', 'totp', ['personal']),
+  ];
   bool lockBusy = false;
   Map<String, Map<String, String>> svc = {};
   String legacySvc = '';
@@ -513,95 +524,6 @@ class Vm extends ChangeNotifier {
     await tick();
     notifyListeners();
     refreshIcons();
-  }
-
-  void _startTicker() {
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => tick());
-  }
-
-  bool _ticking = false;
-
-  Future<void> tick() async {
-    if (locked) return;
-    if (tourDemo) {
-      codes = demoCodes();
-      return;
-    }
-    if (_ticking) return;
-    _ticking = true;
-    try {
-      final c = await _c.invokeMethod('codes') as List;
-      if (locked) return;
-      codes = {
-        for (final e in c)
-          e['id'] as String: CodeInfo(
-            e['code'],
-            e['left'],
-            e['period'],
-            (e['next'] as String?) ?? '',
-          ),
-      };
-    } finally {
-      _ticking = false;
-    }
-  }
-
-  bool get tourDemo => Core.demo;
-  set tourDemo(bool v) => Core.demo = v;
-  List<Item> _realItems = const [];
-  String _realView = 'list';
-  static const demoItems = [
-    Item('demo1', 'GitHub', 'demo@example.com', 'totp', ['work']),
-    Item('demo2', 'Google', 'demo@example.com', 'totp', ['personal']),
-    Item('demo3', 'Discord', 'demo_user', 'totp', ['social']),
-    Item('demo4', 'Dropbox', 'demo@example.com', 'totp', ['work']),
-    Item('demo5', 'Notion', 'demo@example.com', 'totp', ['personal']),
-  ];
-
-  Map<String, CodeInfo> demoCodes() {
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final step = now ~/ 30;
-    return {
-      for (final i in demoItems)
-        i.id: CodeInfo(
-          (((i.id.hashCode & 0xffff) * 7919 + step * 104729) % 900000 + 100000)
-              .toString(),
-          30 - now % 30,
-          30,
-        ),
-    };
-  }
-
-  void enterTourDemo() {
-    if (tourDemo) return;
-    tourDemo = true;
-    _realItems = items;
-    _realView = view;
-    items = List.of(demoItems);
-    list.clear();
-    filter = '';
-    query = '';
-    view = 'list';
-    openSvc = '';
-    codes = demoCodes();
-    notifyListeners();
-  }
-
-  Future<void> leaveTourDemo() async {
-    if (!tourDemo) return;
-    tourDemo = false;
-    items = _realItems;
-    _realItems = const [];
-    view = _realView;
-    codes = {};
-    list.clear();
-    navKey.currentState?.popUntil((r) => r.isFirst);
-    if (!locked) {
-      await refresh();
-    } else {
-      notifyListeners();
-    }
   }
 
   Future<Map<String, dynamic>> _call(
