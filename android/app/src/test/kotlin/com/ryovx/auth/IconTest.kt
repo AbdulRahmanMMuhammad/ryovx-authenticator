@@ -40,6 +40,20 @@ class IconTest {
         assertFalse(IconFetch.sameSite("evil.com", "example.com"))
     }
 
+    @Test fun sameSiteUsesRegistrableDomain() {
+        assertTrue(IconFetch.sameSite("static.example.com", "www.example.com"))
+        assertTrue(IconFetch.sameSite("a.example.co.uk", "example.co.uk"))
+        assertFalse(IconFetch.sameSite("example.co.uk", "other.co.uk"))
+        assertFalse(IconFetch.sameSite("example.com.evil.test", "example.com"))
+        assertFalse(IconFetch.sameSite("notexample.com", "example.com"))
+    }
+
+    @Test fun manifestLinkIsFoundOnSameSiteOnly() {
+        assertEquals(Pair("example.com", "/m.json"), IconFetch.manifestLink("<link rel=\"manifest\" href=\"/m.json\">", "example.com", "/"))
+        assertNull(IconFetch.manifestLink("<link rel=\"manifest\" href=\"https://evil.test/m.json\">", "example.com", "/"))
+        assertNull(IconFetch.manifestLink("<link rel=\"icon\" href=\"/a.ico\">", "example.com", "/"))
+    }
+
     @Test fun iconLinksPreferLargestSameSite() {
         val html = "<link rel=\"icon\" href=\"/a.ico\"><link rel=\"apple-touch-icon\" sizes=\"180x180\" href=\"/b.png\"><link rel=\"icon\" href=\"https://cdn.other.test/c.png\">"
         val l = IconFetch.iconLinks(html, "example.com", "/")
