@@ -287,7 +287,7 @@ class Vm extends ChangeNotifier {
 
   static String? normalizeDomain(String raw) {
     var d = raw.trim().toLowerCase();
-    if (d.startsWith('https://')) d = d.substring(8);
+    d = d.replaceFirst(RegExp(r'^[a-z][a-z0-9+.\-]*://'), '');
     final cut = d.indexOf('/');
     if (cut >= 0) d = d.substring(0, cut);
     if (d.endsWith('.')) d = d.substring(0, d.length - 1);
