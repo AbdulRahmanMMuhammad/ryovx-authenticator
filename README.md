@@ -1,14 +1,22 @@
 # Ryovx Authenticator
 
-Authenticator app for Android (codes are generated on the device), built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese, Chinese, Russian. Status: release 1.0.0 (build 20, versionCode 2020), built without R8 and signed with the debug signer for local re-signing. Not run on a device by the build agent; the first-navigation freeze fix is unproven on hardware.
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![CodeQL](../../actions/workflows/codeql.yml/badge.svg)](../../actions/workflows/codeql.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-40E0D0.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-Android-3DDC84.svg)
+
+Authenticator app for Android. Codes are generated on the device. Built with Flutter (Dart UI) over a small Kotlin core. Languages: English, Arabic (RTL), Japanese, Chinese, Russian.
+
+Status: version 1.0.0 (build 28, versionCode 2028). Automated tests pass with dummy data. It has not been tested on a range of real devices yet, so use accounts you can recover first.
 
 ## Features
 - TOTP (SHA-1, SHA-256, SHA-512, 5 to 10 digits, custom period) and HOTP with a next-code button. Steam accounts that were imported keep working, but Steam cannot be created.
 - Add by scanning a QR code (in-app camera scanner using CameraX and ZXing, decoded on the device), by pasting an otpauth:// link, or by typing the setup key. Google Authenticator export links (otpauth-migration://) are imported.
-- Tags (defaults plus custom), service filters, search, multi-select with bulk tag, export and delete.
-- Transfer: "Any authenticator" imports and exports Google Authenticator migration QR codes. "Ryovx protected" exports an encrypted file (PBKDF2-HMAC-SHA256 600k + AES-256-GCM, password of 10+ characters).
+- Tags (defaults plus custom), service filters, search, multi-select with bulk tag, export and delete, and a drag reorder page.
+- Transfer: "Any authenticator" imports and exports Google Authenticator migration QR codes, and plain Aegis, 2FAS and andOTP files. "Ryovx protected" exports an encrypted `.rac` file (PBKDF2-HMAC-SHA256 600k + AES-256-GCM, password of 10+ characters).
+- Service icons: 3,472 bundled Simple Icons glyphs matched by name, plus an optional icon fetch for a domain you type.
+- Optional Accessibility fill: after you unlock and pick an account, one code is typed into the focused field that has a view id. Nothing else is read or stored.
 - Onboarding: language, theme (light, dark AMOLED, device), features, End User License Agreement and Privacy consent, then the Google Authenticator question.
-- Light, dark or system theme. Language: system, English, Arabic or Japanese.
 
 ## Security design
 - App lock is optional, chosen in Settings: no lock, device lock, or app password. This is separate from encryption of the stored data.
@@ -17,41 +25,49 @@ Authenticator app for Android (codes are generated on the device), built with Fl
 - No lock: the vault is encrypted with a Keystore key that needs no authentication, and the app opens without a prompt. Anyone who opens the app on an unlocked phone sees the codes.
 - Switching modes writes the new vault first, commits the setting, then removes the old one. The vault can be read under either Keystore key if a switch is interrupted.
 - Codes are computed in Kotlin. The Dart UI never holds setup keys except when you add, reveal or export an account.
-- The app locks and wipes keys from memory when it leaves the foreground. While the file picker is open it stays unlocked for at most 3 minutes after the app goes to the background.
+- The app locks after the timeout you choose in Settings (immediately, 15 s, 1, 5, 15 or 30 min, 1 hour, or never, with a warning) and wipes keys from memory. While the file picker or Accessibility settings are open it stays unlocked for at most 3 minutes after the app goes to the background.
 - The vault is written atomically. If it cannot be read, the app blocks writes and offers a retry or an explicitly confirmed erase.
 - The app declares the internet permission for one optional feature: when you save a domain for a service or tap Refresh icon, it fetches that site's icon over HTTPS from the domain you typed, and nothing else. Only the domain, your IP address and standard TLS and HTTP headers are visible to that site; no service name, account name, key, code or tag is sent. Cleartext traffic is disabled. It requests the camera permission only for scanning. The window is hidden from screenshots and recent apps. Cloud backup is disabled.
 - Copied codes are marked sensitive and cleared after 30 s if the clipboard still holds that exact copy (best effort).
 - Sensitive actions (reveal, export, delete) ask again for the device lock or app password when that setting is on.
 
 ## Build
-Requires Flutter (3.50.1 was used), JDK 17, Python 3 with Pillow and PyMuPDF (`pip install pillow pymupdf`). The Gradle wrapper and the binary brand assets are not in the repo. On a fresh clone, run these in order (the asset step must come after `flutter create` and before the build):
+Requires Flutter (stable), JDK 17, Node.js 22 with npm, Python 3 with Pillow and PyMuPDF (`pip install pillow pymupdf`). The Gradle wrapper and the generated binary assets are not in the repo. On a fresh clone:
 
     flutter create --platforms android --project-name ryovx_auth .
     rm test/widget_test.dart
     python3 tools/gen_assets.py
     python3 tools/gen_brands.py
     flutter pub get
-    flutter build apk --release --target-platform android-arm64 --split-per-abi
+    dart run flutter_launcher_icons
+    flutter build apk --release --split-per-abi
 
-Release builds need `android/keystore.properties` (git-ignored) with storeFile, storePassword, keyAlias and keyPassword. Without it the release APK is left unsigned. For a throwaway test build only, pass `-PryovxTestSign=true` to Gradle to sign with the debug key. Do not commit keys.
+`tools/gen_assets.py` draws the mark into `assets/logo.png`, `assets/icon/` and the notification icon. `dart run flutter_launcher_icons` makes the launcher icons from `assets/icon/` (they are not kept in `android/`). `tools/gen_brands.py` downloads `simple-icons@16.38.1` (CC0 1.0) with npm, checks its integrity hash, renders the glyphs into `assets/brands/` and writes `lib/utils/BrandsData.utils.dart`.
+
+Release signing reads `android/key.properties` (git-ignored) with storeFile, storePassword, keyAlias and keyPassword. Without it the release APK is left unsigned. For a throwaway test build only, pass `-PryovxTestSign=true` to Gradle to sign with the debug key. Never commit keys. The release workflow expects the repository secrets `KEYSTORE_BASE64` and `KEY_PROPERTIES`.
 
 ## Tests
-- `cd android && ./gradlew :app:testDebugUnitTest` runs the Kotlin tests (RFC 6238 and RFC 4226 vectors, Steam format, URI and migration parsing, encrypted-export round trips, tags).
-- `flutter test` runs the Dart flow tests against a fake native layer. This does not replace a test on a real device.
+- `cd android && ./gradlew :app:testDebugUnitTest` runs the Kotlin tests (RFC 6238 and RFC 4226 vectors, Steam format, URI and migration parsing, encrypted-export round trips, tags, lock policy, icon fetch rules).
+- `flutter test` runs the Dart flow, cubit and golden tests against a fake native layer. This does not replace a test on a real device.
 
 ## Limits
-Not run on a device. Arabic, Japanese, Chinese and Russian text is machine-written and not native-reviewed. The EULA and Privacy texts (legal/*.md, compiled by tools/md2legal.py into lib/utils/LegalData.utils.dart) are translated wording and have not had legal review; the contact is the WhatsApp link supplied by the owner (no email). Test with dummy data only.
+Not run on a range of devices. Arabic, Japanese, Chinese and Russian text is machine-written and not native-reviewed. The EULA and Privacy texts (`legal/*.md`, compiled by `tools/md2legal.py` into `lib/utils/LegalData.utils.dart`) are translated drafts that have not had legal review. The contact is the WhatsApp link https://wa.me/@MsgRyovx. Test with dummy data only. Encrypted Aegis and 2FAS exports are not supported.
 
-Consent versioning: the accepted policy version is stored (currently eula-v1). If it differs from the version in the app, a consent screen is shown again before the app opens.
+Consent versioning: the accepted policy version is stored. If it differs from the version in the app, a consent screen is shown again before the app opens.
 
-Brand assets: the mark (turquoise refresh arrow with three stars) is drawn by code in tools/gen_assets.py. Run `python3 tools/gen_assets.py` (needs Pillow) to regenerate assets/logo.png, the adaptive, round, monochrome and notification icons before building. The script is deterministic.
+Backups and transfer files use the `.rac` extension (Ryovx Authenticator Codes). Import accepts any file name.
 
-Backups and transfer files use the .rac extension (Ryovx Authenticator Codes). Import accepts any file name.
+Custom services: the service name, description and optional logo are stored inside the encrypted vault and in protected `.rac` backups as an optional additive "services" section. Standard otpauth export and Google migration cannot carry them.
 
-Service icons: `python3 tools/gen_brands.py` renders the bundled brand glyphs (white masks, 96 px) into assets/brands/ from the Simple Icons sources in tools/brands_src (version 16.38.1, CC0 1.0, licence copy in assets/brands/LICENSE-simple-icons.md) and rewrites lib/utils/BrandsData.utils.dart and assets/brands/COVERAGE.md. It is deterministic and stops on any source file without an entry in tools/brands_src/data.json. The 37 bundled brands are listed in assets/brands/COVERAGE.md; other names get a coloured initial tile. Glyphs that Simple Icons no longer provides are not included and nothing was drawn as a substitute. No trademark clearance is claimed.
+Brand names and logos belong to their owners. Simple Icons is CC0 1.0 and does not grant trademark rights. No trademark clearance is claimed.
 
-Custom services: the service name, description and optional logo are stored inside the encrypted vault and in protected .rac backups as an optional additive "services" section. Standard otpauth export and Google migration cannot carry them.
+## Repository
+- `docs/` and `tools/site.py` build the GitHub Pages site (landing page, EULA, Privacy Policy).
+- `.github/` has issue and pull request templates, CI, CodeQL, dependency review, release and Pages workflows, and Dependabot.
+- See CONTRIBUTING.md, SECURITY.md, SUPPORT.md, CODE_OF_CONDUCT.md and CHANGELOG.md.
 
+## License
+MIT, see LICENSE. Copyright (c) 2020-2026 Ryovx.
 
 ## Source layout
 
@@ -59,6 +75,7 @@ Custom services: the service name, description and optional logo are stored insi
 - `lib/pages/` has one file per page and `Base.page.dart`, which the pages inherit from.
 - `lib/localization/` has one `(page).l10n.dart` per page and `l10n.dart`, the unified API by language and page.
 - `lib/utils/` has the shared `Name.utils.dart` files.
-- `assets/` has the logo and brand glyphs.
+- `assets/` has the logo, `icon/` (launcher icon sources) and `brands/` (generated glyphs).
+- `tools/` has the asset, brand, legal and site generators.
 
 Android: minSdk 24, compileSdk 37, targetSdk 36. Devices below Android 11 use the device credential confirmation screen and time-limited keys instead of the Android 11 authentication parameters. This path is untested on real devices.
