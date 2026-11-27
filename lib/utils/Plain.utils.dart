@@ -6,6 +6,42 @@ class PlainImport {
   const PlainImport(this.uris, this.skipped);
 }
 
+const _b32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+
+String _toBase32(List<int> bytes) {
+  final out = StringBuffer();
+  var bits = 0, value = 0;
+  for (final b in bytes) {
+    value = (value << 8) | b;
+    bits += 8;
+    while (bits >= 5) {
+      out.write(_b32[(value >> (bits - 5)) & 31]);
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out.write(_b32[(value << (5 - bits)) & 31]);
+  return out.toString();
+}
+
+/// Some apps (Aegis, 2FAS) store secrets base64-encoded while every otpauth
+/// secret is base32. A secret that cannot be base32 is decoded and re-encoded,
+/// so a real export imports with the correct secret instead of a plausible but
+/// wrong one. A base64 secret whose characters all happen to fall inside the
+/// base32 alphabet is still read as base32.
+String _secretOf(String raw) {
+  final s = raw.replaceAll(RegExp(r'\s'), '');
+  if (s.isEmpty) return '';
+  if (RegExp(r'^[A-Za-z2-7]+=*$').hasMatch(s)) {
+    return s.replaceAll('=', '').toUpperCase();
+  }
+  try {
+    final b64 = s.replaceAll('-', '+').replaceAll('_', '/');
+    return _toBase32(base64.decode(base64.normalize(b64)));
+  } catch (_) {
+    return s.replaceAll('=', '').toUpperCase();
+  }
+}
+
 String _uri(
   String type,
   String issuer,
@@ -20,7 +56,7 @@ String _uri(
     issuer.isEmpty ? name : (name.isEmpty ? issuer : '$issuer:$name'),
   );
   final q = <String, String>{
-    'secret': secret.replaceAll(RegExp(r'[\s=-]'), '').toUpperCase(),
+    'secret': secret,
     if (issuer.isNotEmpty) 'issuer': issuer,
     'algorithm': algo.toUpperCase().replaceAll('-', ''),
     'digits': '$digits',
@@ -63,7 +99,7 @@ PlainImport? parsePlain(String text) {
       steam ? 'totp' : t,
       issuer,
       name,
-      secret,
+      _secretOf(secret),
       steam || algo.isEmpty ? 'SHA1' : algo,
       steam ? 5 : digits,
       steam ? 30 : period,
