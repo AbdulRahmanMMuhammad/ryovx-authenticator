@@ -77,4 +77,49 @@ extension VmList on Vm {
   }
 
   Future<void> saveOrder(List<String> ids) => setPref('order', ids.join(','));
+
+  void setView(String m) {
+    view = m;
+    openSvc = '';
+    setPref('view', m);
+  }
+
+  void openService(String s) {
+    openSvc = s;
+    notifyListeners();
+  }
+
+  Future<void> deleteTag(String t) async {
+    for (final i in items.where((e) => e.tags.contains(t))) {
+      await setTags([i.id], i.tags.where((x) => x != t).toList(), 'set');
+    }
+    await saveCustomTags(customTags.where((x) => x != t).toList());
+    if (filter == 't:$t') filter = '';
+    notifyListeners();
+  }
+
+  void setQuery(String q) {
+    query = q;
+    notifyListeners();
+  }
+
+  void setFilter(String f) {
+    filter = filter == f ? '' : f;
+    notifyListeners();
+  }
+
+  void toggle(String id) {
+    list.toggle(id);
+    notifyListeners();
+  }
+
+  void selectAll() {
+    list.select(visible.map((e) => e.id));
+    notifyListeners();
+  }
+
+  void clearSel() {
+    list.clear();
+    notifyListeners();
+  }
 }
