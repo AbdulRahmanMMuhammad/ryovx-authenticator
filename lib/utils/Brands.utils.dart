@@ -11,7 +11,7 @@ String _norm(String s) =>
 
 final _aliases = [
   for (final b in brandData)
-    for (final a in b.$3) (b.$1, b.$2, _norm(a)),
+    for (final a in b.$3) (b.$1, b.$2, a),
 ];
 final _brandCache = <String, (String, int)?>{};
 final _logoCache = <String, Uint8List?>{};
@@ -21,15 +21,21 @@ final _logoCache = <String, Uint8List?>{};
 
 (String, int)? _brandOf(String name) {
   final n = _norm(name);
-  if (n.trim().isEmpty) return null;
+  final bare = n.trim();
+  if (bare.length < 2) return null;
+  (String, int)? best;
+  var bestLen = 0;
   for (final (id, color, x) in _aliases) {
-    if (x.trim().length < 2) {
-      if (n == x) return (id, color);
-    } else if (n.contains(x)) {
-      return (id, color);
+    if (x.length < bestLen) continue;
+    final exact = bare == x;
+    final loose = x.length >= 4 && !brandGeneric.contains(x);
+    if (exact || (loose && n.contains(' $x '))) {
+      if (exact) return (id, color);
+      best = (id, color);
+      bestLen = x.length;
     }
   }
-  return null;
+  return best;
 }
 
 Uint8List? _decode(String b64) => _logoCache.putIfAbsent(b64, () {
