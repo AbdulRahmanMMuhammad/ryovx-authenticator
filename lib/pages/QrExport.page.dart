@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'Base.page.dart';
 import '../utils/Glass.utils.dart';
 import '../utils/Shared.utils.dart';
+import '../utils/Vm.utils.dart';
 
 class QrExportPage extends BaseStatefulPage {
   final List<String> ids;

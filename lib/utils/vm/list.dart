@@ -1,6 +1,9 @@
 part of '../Vm.utils.dart';
 
 /// What the list shows: tags, the visible subset, pinning and manual order.
+///
+/// Callers must import Vm.utils.dart directly: extension members are only in
+/// scope where the declaring library is imported, not through an indirect import.
 extension VmList on Vm {
   String tagLabel(String t) => Vm.defaultTags.contains(t) ? l.t('tag_$t') : t;
   List<String> get allTags => [

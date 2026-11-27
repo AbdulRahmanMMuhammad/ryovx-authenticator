@@ -3,6 +3,9 @@ part of '../Vm.utils.dart';
 /// Service metadata: the per-service domain and cached icon, kept in one
 /// place so the account list, the service sheet and the icon refresh all
 /// agree on the same store.
+///
+/// Callers must import Vm.utils.dart directly: extension members are only in
+/// scope where the declaring library is imported, not through an indirect import.
 extension VmServices on Vm {
   Future<void> loadServices() async {
     final r = await Vm._c.invokeMethod('getServices');

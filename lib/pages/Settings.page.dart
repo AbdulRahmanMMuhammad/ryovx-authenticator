@@ -6,6 +6,7 @@ import 'Base.page.dart';
 import '../utils/Tour.utils.dart';
 import '../utils/Glass.utils.dart';
 import '../utils/Shared.utils.dart';
+import '../utils/Vm.utils.dart';
 
 class SettingsPage extends BasePage {
   const SettingsPage({super.key, required super.vm});
