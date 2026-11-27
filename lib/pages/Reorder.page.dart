@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'Base.page.dart';
+import '../utils/Tour.utils.dart';
 import '../utils/Glass.utils.dart';
 import '../utils/Shared.utils.dart';
 import '../utils/Vm.utils.dart';
@@ -35,41 +36,49 @@ class _ReorderPageState extends BasePageState<ReorderPage> {
   Widget build(BuildContext context) {
     final vm = widget.vm;
     final l = vm.l;
-    return GPage(
-      title: l.t('reorder_t'),
-      backLabel: l.t('back'),
-      children: [
-        hintText(context, l.t('reorder_s')),
-        const SizedBox(height: 12),
-        ReorderableListView(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          onReorder: move,
-          children: [
-            for (final i in rows)
-              ListTile(
-                key: ValueKey(i.id),
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  vm.isPinned(i) ? Icons.star : Icons.drag_handle,
-                  color: vm.isPinned(i) ? Colors.amber : null,
-                ),
-                title: Text(
-                  i.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: i.subtitle.isEmpty
-                    ? null
-                    : Text(
-                        i.subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-              ),
-          ],
-        ),
-      ],
+    return Tour.scope(
+      5,
+      (tc) => GPage(
+        title: l.t('reorder_t'),
+        backLabel: l.t('back'),
+        children: [
+          hintText(context, l.t('reorder_s')),
+          const SizedBox(height: 12),
+          Tour.step(
+            Tour.reorderList,
+            l.page('tour'),
+            'tour_reorder',
+            ReorderableListView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              onReorder: move,
+              children: [
+                for (final i in rows)
+                  ListTile(
+                    key: ValueKey(i.id),
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      vm.isPinned(i) ? Icons.star : Icons.drag_handle,
+                      color: vm.isPinned(i) ? Colors.amber : null,
+                    ),
+                    title: Text(
+                      i.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: i.subtitle.isEmpty
+                        ? null
+                        : Text(
+                            i.subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
