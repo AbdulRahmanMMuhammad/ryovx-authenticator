@@ -288,6 +288,7 @@ class SettingsPage extends BasePage {
                   ),
                 ),
               ),
+              const SizedBox(height: 14),
               Tour.step(
                 Tour.stA11y,
                 l.page('tour'),
