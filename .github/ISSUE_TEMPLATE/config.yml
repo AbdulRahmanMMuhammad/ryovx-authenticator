@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/security/advisories
+    about: Do not file public issues for vulnerabilities. Use private vulnerability reporting on this repository (Security tab) or the contact in SECURITY.md.
+  - name: Contact the maintainer
+    url: https://wa.me/@MsgRyovx
+    about: Direct contact on WhatsApp.
