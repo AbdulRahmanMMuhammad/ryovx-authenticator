@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 
 import 'Base.page.dart';
+import '../utils/Tour.utils.dart';
 import '../utils/Glass.utils.dart';
 import '../utils/Plain.utils.dart';
 import '../utils/Shared.utils.dart';
@@ -68,36 +69,44 @@ class _PlainImportPageState extends BasePageState<PlainImportPage> {
   Widget build(BuildContext context) {
     final vm = widget.vm;
     final l = vm.l.page('account');
-    return GPage(
-      title: l.t('imp_plain'),
-      backLabel: vm.l.t('back'),
-      children: [
-        hintText(context, l.t('imp_note')),
-        errBox(msg),
-        const SizedBox(height: 20),
-        GButton(l.t('imp_paste'), busy || vm.vaultError ? null : go),
-        const SizedBox(height: 28),
-        Text(
-          l.t('exp_plain'),
-          style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 8),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            l.t('exp_warn'),
-            style: const TextStyle(color: kRed, fontSize: 15),
+    return Tour.scope(
+      7,
+      (tc) => GPage(
+        title: l.t('imp_plain'),
+        backLabel: vm.l.t('back'),
+        children: [
+          hintText(context, l.t('imp_note')),
+          errBox(msg),
+          const SizedBox(height: 20),
+          Tour.step(
+            Tour.plainImport,
+            vm.l.page('tour'),
+            'tour_plain',
+            GButton(l.t('imp_paste'), busy || vm.vaultError ? null : go),
           ),
-        ),
-        for (final f in const ['aegis', '2fas', 'andotp']) ...[
-          const SizedBox(height: 10),
-          GButton(
-            l.t('exp_$f'),
-            busy || vm.vaultError ? null : () => export(f),
-            primary: false,
+          const SizedBox(height: 28),
+          Text(
+            l.t('exp_plain'),
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
           ),
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              l.t('exp_warn'),
+              style: const TextStyle(color: kRed, fontSize: 15),
+            ),
+          ),
+          for (final f in const ['aegis', '2fas', 'andotp']) ...[
+            const SizedBox(height: 10),
+            GButton(
+              l.t('exp_$f'),
+              busy || vm.vaultError ? null : () => export(f),
+              primary: false,
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }
