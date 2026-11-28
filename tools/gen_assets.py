@@ -149,10 +149,10 @@ print('ok')
 
 import shutil
 res = os.path.join(ROOT, 'android', 'app', 'src', 'main', 'res')
-for n in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
+for n, sz in (('mdpi', 24), ('hdpi', 36), ('xhdpi', 48), ('xxhdpi', 72), ('xxxhdpi', 96)):
     d = os.path.join(res, f'drawable-{n}')
     os.makedirs(d, exist_ok=True)
-    shutil.copy(f'{OUT}/android/res/drawable-{n}/ic_stat_ryovx.png', d)
+    save(render_notif(sz), os.path.join(d, 'ic_stat_ryovx.png'))
 shutil.copy(f'{OUT}/android/res/drawable/ryovx_mark_vector.xml', os.path.join(res, 'drawable'))
 icon = os.path.join(ROOT, 'assets', 'icon')
 os.makedirs(icon, exist_ok=True)
