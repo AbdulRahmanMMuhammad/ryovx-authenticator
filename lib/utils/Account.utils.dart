@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart'
+    show GlassQuality;
 
 import '../cubit/Select.cubit.dart';
 
@@ -13,6 +15,36 @@ import 'Service.utils.dart';
 import 'Shared.utils.dart';
 import 'Vm.utils.dart';
 import '../cubit/Codes.cubit.dart';
+
+/// The seconds ring, and the only part of a card that follows the tick.
+class _Tick extends StatelessWidget {
+  final Vm vm;
+  final String id;
+  final bool hotp;
+  const _Tick({required this.vm, required this.id, required this.hotp});
+
+  @override
+  Widget build(BuildContext context) => BlocBuilder<CodesCubit, CodesState>(
+    bloc: vm.acc,
+    buildWhen: (a, b) => a.codes[id]?.left != b.codes[id]?.left,
+    builder: (context, _) {
+      final ci = vm.codes[id];
+      final low = !hotp && (ci?.left ?? 99) <= 5;
+      return Ring(
+        fraction: ci == null || ci.period == 0 ? 0 : ci.left / ci.period,
+        low: low,
+        child: Text(
+          '${ci?.left ?? 0}',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: low ? const Color(0xFFFF453A) : null,
+          ),
+        ),
+      );
+    },
+  );
+}
 
 class AccountCard extends StatelessWidget {
   final Vm vm;
@@ -29,6 +61,15 @@ class AccountCard extends StatelessWidget {
   Widget build(BuildContext context) => RepaintBoundary(
     child: BlocBuilder<CodesCubit, CodesState>(
       bloc: vm.acc,
+      // Rebuild the card only when its code changes or when it crosses the
+      // "about to roll" and "expiring" thresholds. The seconds themselves are
+      // drawn by _Tick, so the card subtree no longer rebuilds every tick.
+      buildWhen: (a, b) {
+        final x = a.codes[item.id], y = b.codes[item.id];
+        if (x?.code != y?.code || (x == null) != (y == null)) return true;
+        final lx = x?.left ?? 99, ly = y?.left ?? 99;
+        return (lx <= 5) != (ly <= 5) || (lx <= 7) != (ly <= 7);
+      },
       builder: (context, _) => BlocBuilder<ListCubit, ListState>(
         bloc: vm.list,
         buildWhen: (a, b) =>
@@ -76,6 +117,7 @@ class AccountCard extends StatelessWidget {
             ),
           ),
           child: Glass(
+            quality: GlassQuality.standard,
             padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 8, 16),
             child: Row(
               children: [
@@ -228,20 +270,7 @@ class AccountCard extends StatelessWidget {
                   )
                 else
                   ExcludeSemantics(
-                    child: Ring(
-                      fraction: ci == null || ci.period == 0
-                          ? 0
-                          : ci.left / ci.period,
-                      low: low,
-                      child: Text(
-                        '${ci?.left ?? 0}',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: low ? const Color(0xFFFF453A) : null,
-                        ),
-                      ),
-                    ),
+                    child: _Tick(vm: vm, id: item.id, hotp: hotp),
                   ),
                 if (!selecting)
                   Semantics(

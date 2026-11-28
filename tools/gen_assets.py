@@ -108,35 +108,9 @@ def save(img, path):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path, optimize=True)
 
-dens = {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
-for n, m in dens.items():
-    r = f'{OUT}/android/res/mipmap-{n}/'
-    save(render(int(108 * m), 'fg', 0.78), r + 'ic_launcher_foreground.png')
-    save(render(int(108 * m), 'mono', 0.78, (255, 255, 255, 255)), r + 'ic_launcher_monochrome.png')
-    save(render(int(108 * m), 'bg'), r + 'ic_launcher_background.png')
-    save(shaped(int(48 * m), 'circle', 1.35), r + 'ic_launcher.png')
-    save(shaped(int(48 * m), 'circle', 1.35), r + 'ic_launcher_round.png')
-    save(render_notif(int(24 * m)), f'{OUT}/android/res/drawable-{n}/ic_stat_ryovx.png')
-save(shaped(512, 'square', 1.2), f'{OUT}/playstore/ic_launcher_512_fullbleed.png')
-save(shaped(512, 'rounded', 1.2), f'{OUT}/playstore/ic_launcher_512_rounded_preview.png')
-for sh in ('circle', 'squircle', 'rounded', 'square'):
-    save(shaped(512, sh), f'{OUT}/shapes/ic_launcher_{sh}_512.png')
-save(render(1024, 'fg', 1.0), f'{OUT}/mark/ryovx_mark_turquoise_1024.png')
-save(render(1024, 'mono', 1.0, WHITE), f'{OUT}/mark/ryovx_mark_white_1024.png')
-save(render(1024, 'mono', 1.0, (0, 0, 0, 255)), f'{OUT}/mark/ryovx_mark_black_1024.png')
-
-# adaptive xml
-xml = f'{OUT}/android/res/mipmap-anydpi-v26/'
-os.makedirs(xml, exist_ok=True)
-body = '''<?xml version="1.0" encoding="utf-8"?>
-<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@mipmap/ic_launcher_background"/>
-    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
-    <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
-</adaptive-icon>
-'''
-open(xml + 'ic_launcher.xml', 'w').write(body)
-open(xml + 'ic_launcher_round.xml', 'w').write(body)
+# Launcher icons are produced by flutter_launcher_icons from assets/icon/*.png
+# (pubspec: flutter_launcher_icons). This script only produces those sources so
+# there is exactly one writer of the mipmap tree and the adaptive XML.
 
 # svg originals
 def f2(v): return '%.2f' % v
@@ -175,13 +149,13 @@ print('ok')
 
 import shutil
 res = os.path.join(ROOT, 'android', 'app', 'src', 'main', 'res')
-for n in dens:
+for n in ('mdpi', 'hdpi', 'xhdpi', 'xxhdpi', 'xxxhdpi'):
     d = os.path.join(res, f'drawable-{n}')
     os.makedirs(d, exist_ok=True)
     shutil.copy(f'{OUT}/android/res/drawable-{n}/ic_stat_ryovx.png', d)
 shutil.copy(f'{OUT}/android/res/drawable/ryovx_mark_vector.xml', os.path.join(res, 'drawable'))
 icon = os.path.join(ROOT, 'assets', 'icon')
 os.makedirs(icon, exist_ok=True)
-save(render(1024, 'fg', 1.3), os.path.join(icon, 'foreground.png'))
-save(render(1024, 'mono', 1.3, (255, 255, 255, 255)), os.path.join(icon, 'mono.png'))
-save(shaped(1024, 'circle', 1.45), os.path.join(icon, 'legacy.png'))
+save(render(1024, 'fg', 1.24), os.path.join(icon, 'foreground.png'))
+save(render(1024, 'mono', 1.24, (255, 255, 255, 255)), os.path.join(icon, 'mono.png'))
+save(render(1024, 'fg', 1.60), os.path.join(icon, 'legacy.png'))

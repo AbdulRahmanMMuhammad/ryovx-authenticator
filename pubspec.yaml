@@ -1,7 +1,7 @@
 name: ryovx_auth
 description: Ryovx Authenticator
 publish_to: none
-version: 1.0.0+100
+version: 1.0.0+2026
 
 environment:
   sdk: ^3.14.0
@@ -38,3 +38,4 @@ flutter_launcher_icons:
   adaptive_icon_background: "#05080A"
   adaptive_icon_foreground: assets/icon/foreground.png
   adaptive_icon_monochrome: assets/icon/mono.png
+  adaptive_icon_foreground_inset: 0

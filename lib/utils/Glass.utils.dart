@@ -86,17 +86,24 @@ class Glass extends StatelessWidget {
   final double radius;
   final EdgeInsetsGeometry padding;
   final bool solid;
+
+  /// Shader tier for the surface. The package documents [GlassQuality.standard] as
+  /// the right tier inside scrollable lists; cards in the account list use it
+  /// because several live surfaces on screen at once are what costs frames.
+  final GlassQuality? quality;
   const Glass({
     super.key,
     required this.child,
     this.radius = 26,
     this.padding = const EdgeInsets.all(16),
     this.solid = false,
+    this.quality,
   });
 
   @override
   Widget build(BuildContext context) {
     return GlassContainer.card(
+      quality: quality,
       padding: padding,
       shape: LiquidRoundedSuperellipse(borderRadius: radius),
       surfaceStyle: solid ? GlassSurfaceStyle.solid : GlassSurfaceStyle.glass,

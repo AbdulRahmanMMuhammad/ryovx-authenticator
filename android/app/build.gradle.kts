@@ -21,6 +21,14 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    packaging {
+        jniLibs {
+            // Only the ABI the Flutter build produced; bundled plugin .so files
+            // for other ABIs made the APK claim support it cannot serve.
+            excludes += setOf("lib/armeabi-v7a/**", "lib/x86_64/**")
+        }
+    }
+
     defaultConfig {
         applicationId = "com.ryovx.auth"
         minSdk = 24
