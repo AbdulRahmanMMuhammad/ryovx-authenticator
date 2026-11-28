@@ -21,25 +21,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    packaging {
-        jniLibs {
-            // Keep the APK honest: only the ABI the Flutter build produced.
-            excludes += setOf("lib/armeabi-v7a/**", "lib/x86_64/**")
-        }
-    }
-
     defaultConfig {
         applicationId = "com.ryovx.auth"
         minSdk = 24
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        // The Flutter build only produces libapp.so for the requested target
-        // platform; without this the bundled plugins still add their 32-bit and
-        // x86_64 .so files and the APK claims ABI support it cannot serve.
-        ndk {
-            abiFilters += listOf("arm64-v8a")
-        }
     }
 
     val hasKeystore = ksProps.getProperty("storeFile") != null
