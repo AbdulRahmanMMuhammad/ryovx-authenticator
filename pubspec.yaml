@@ -16,7 +16,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   liquid_glass_widgets: ^1.21.0
   onboarding_view: ^1.0.1
-  showcase_tutorial: ^1.15.1
+  showcase_tutorial: ^2.1.0
 flutter:
   uses-material-design: true
   assets:
